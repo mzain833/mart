@@ -1,29 +1,35 @@
-
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Save } from "lucide-react";
 import { validateProfile } from "../utils/accountValidation";
 
+const getProfileValues = (user) => ({
+  fullName: user?.fullName || user?.name || "",
+  phone: user?.phone || "",
+});
+
 const ProfileForm = ({ user, onSave }) => {
-  const [values, setValues] = useState({
-    fullName: user.fullName || "",
-    phone: user.phone || "",
-  });
+  const [draft, setDraft] = useState(() => ({
+    userId: user?._id,
+    values: getProfileValues(user),
+  }));
+
+  const values =
+    draft.userId === user?._id
+      ? draft.values
+      : getProfileValues(user);
 
   const [errors, setErrors] = useState({});
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
 
-  useEffect(() => {
-    setValues({
-      fullName: user.fullName || "",
-      phone: user.phone || "",
-    });
-  }, [user]);
-
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setValues((previous) => ({ ...previous, [name]: value }));
+    setDraft({
+      userId: user?._id,
+      values: { ...values, [name]: value },
+    });
+
     setErrors((previous) => ({ ...previous, [name]: "" }));
     setMessage("");
   };
@@ -70,7 +76,7 @@ const ProfileForm = ({ user, onSave }) => {
         <input
           id="profile-email"
           type="email"
-          value={user.email}
+          value={user?.email || ""}
           disabled
         />
         <small className="account-field-note">

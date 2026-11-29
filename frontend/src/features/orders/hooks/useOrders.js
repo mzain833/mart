@@ -27,7 +27,11 @@ const useOrders = () => {
   }, []);
 
   useEffect(() => {
-    refreshOrders();
+    const timeoutId = setTimeout(() => {
+      refreshOrders();
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [refreshOrders]);
 
   return {

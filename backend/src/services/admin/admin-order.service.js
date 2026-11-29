@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 import Order from "../../models/order/Order.model.js";
@@ -63,10 +62,7 @@ const validateOrderId = (orderId) => {
 };
 
 const parseInteger = (value, field, min, max) => {
-  if (
-    typeof value !== "string" ||
-    !/^\d+$/.test(value)
-  ) {
+  if (typeof value !== "string" || !/^\d+$/.test(value)) {
     throwBadRequest(
       `${field} must be an integer between ${min} and ${max}.`
     );
@@ -144,10 +140,7 @@ const normalizeListQuery = (query = {}) => {
 
   const status = query.status ?? "all";
 
-  if (
-    status !== "all" &&
-    !ORDER_STATUSES.includes(status)
-  ) {
+  if (status !== "all" && !ORDER_STATUSES.includes(status)) {
     throwBadRequest("Invalid order status filter.");
   }
 
@@ -162,10 +155,7 @@ const normalizeListQuery = (query = {}) => {
 
   const paymentMethod = query.paymentMethod ?? "all";
 
-  if (
-    paymentMethod !== "all" &&
-    paymentMethod !== "cod"
-  ) {
+  if (paymentMethod !== "all" && paymentMethod !== "cod") {
     throwBadRequest("Invalid payment method filter.");
   }
 
@@ -291,10 +281,7 @@ const getAdminOrderById = async (orderId) => {
   const order = await Order.findById(orderId).lean();
 
   if (!order) {
-    throw new ApiError(
-      HTTP_STATUS.NOT_FOUND,
-      "Order not found."
-    );
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, "Order not found.");
   }
 
   return order;
@@ -303,12 +290,17 @@ const getAdminOrderById = async (orderId) => {
 const updateAdminOrderStatus = async (
   orderId,
   status,
-  note = ""
+  note = "",
+  adminId
 ) => {
   validateOrderId(orderId);
 
   if (!ORDER_STATUSES.includes(status) || status === "cancelled") {
     throwBadRequest("Invalid order status.");
+  }
+
+  if (!mongoose.isValidObjectId(adminId)) {
+    throwBadRequest("Invalid admin identity.");
   }
 
   const normalizedNote = String(note || "").trim();
@@ -320,31 +312,31 @@ const updateAdminOrderStatus = async (
   const order = await Order.findById(orderId).select("status");
 
   if (!order) {
-    throw new ApiError(
-      HTTP_STATUS.NOT_FOUND,
-      "Order not found."
-    );
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, "Order not found.");
   }
 
-  const allowedNextStatuses = STATUS_TRANSITIONS[order.status] || [];
+  const previousStatus = order.status;
+  const allowedNextStatuses = STATUS_TRANSITIONS[previousStatus] || [];
 
   if (!allowedNextStatuses.includes(status)) {
     throw new ApiError(
       HTTP_STATUS.CONFLICT,
-      `Order cannot move from ${order.status} to ${status}.`
+      `Order cannot move from ${previousStatus} to ${status}.`
     );
   }
 
   const updatedOrder = await Order.findOneAndUpdate(
     {
       _id: orderId,
-      status: order.status,
+      status: previousStatus,
     },
     {
       $set: { status },
       $push: {
         statusHistory: {
           status,
+          previousStatus,
+          changedBy: adminId,
           timestamp: new Date(),
           note: normalizedNote || `Order status updated to ${status}.`,
         },
@@ -366,8 +358,12 @@ const updateAdminOrderStatus = async (
   return updatedOrder;
 };
 
-const cancelAdminOrder = async (orderId, reason) => {
+const cancelAdminOrder = async (orderId, reason, adminId) => {
   validateOrderId(orderId);
+
+  if (!mongoose.isValidObjectId(adminId)) {
+    throwBadRequest("Invalid admin identity.");
+  }
 
   const normalizedReason = String(reason || "").trim();
 
@@ -395,7 +391,9 @@ const cancelAdminOrder = async (orderId, reason) => {
         );
       }
 
-      if (!CANCELLABLE_STATUSES.includes(order.status)) {
+      const previousStatus = order.status;
+
+      if (!CANCELLABLE_STATUSES.includes(previousStatus)) {
         throw new ApiError(
           HTTP_STATUS.CONFLICT,
           "This order is no longer eligible for cancellation."
@@ -420,7 +418,7 @@ const cancelAdminOrder = async (orderId, reason) => {
       const updatedOrder = await Order.findOneAndUpdate(
         {
           _id: orderId,
-          status: order.status,
+          status: previousStatus,
         },
         {
           $set: {
@@ -430,6 +428,8 @@ const cancelAdminOrder = async (orderId, reason) => {
           $push: {
             statusHistory: {
               status: "cancelled",
+              previousStatus,
+              changedBy: adminId,
               timestamp: new Date(),
               note: normalizedReason,
             },

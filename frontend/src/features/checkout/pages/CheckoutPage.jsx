@@ -105,72 +105,81 @@ const CheckoutPage = () => {
     [cartItems]
   );
 
-  useEffect(() => {
-    const { city, province, area } = formValues;
+  const { city, province, area } = formValues;
 
-    if (
-      city.trim().length < 2 ||
-      province.trim().length < 2 ||
-      area.trim().length < 2
-    ) {
+  useEffect(() => {
+    const controller = new AbortController();
+    let requestTimeoutId;
+
+    const effectTimeoutId = setTimeout(() => {
+      const isAddressValid =
+        city.trim().length >= 2 &&
+        province.trim().length >= 2 &&
+        area.trim().length >= 2;
+
       setShippingQuote(null);
       setShippingQuoteError("");
-      setShippingQuoteLoading(false);
-      return undefined;
-    }
 
-    const controller = new AbortController();
-    setShippingQuote(null);
-    setShippingQuoteError("");
-    setShippingQuoteLoading(true);
-
-    const timeoutId = setTimeout(async () => {
-      try {
-        const quote = await orderService.getShippingQuote(
-          { city, province, area },
-          { signal: controller.signal }
-        );
-
-        if (!controller.signal.aborted) {
-          setShippingQuote(quote);
-          setShippingQuoteError(
-            quote ? "" : "Delivery quote is unavailable."
-          );
-        }
-      } catch (error) {
-        if (!controller.signal.aborted) {
-          setShippingQuote(null);
-          setShippingQuoteError(
-            error.response?.data?.message ||
-              "Delivery is not available for this address."
-          );
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setShippingQuoteLoading(false);
-        }
+      if (!isAddressValid) {
+        setShippingQuoteLoading(false);
+        return;
       }
-    }, 350);
+
+      setShippingQuoteLoading(true);
+
+      requestTimeoutId = setTimeout(async () => {
+        try {
+          const quote = await orderService.getShippingQuote(
+            { city, province, area },
+            { signal: controller.signal }
+          );
+
+          if (!controller.signal.aborted) {
+            setShippingQuote(quote);
+            setShippingQuoteError(
+              quote ? "" : "Delivery quote is unavailable."
+            );
+          }
+        } catch (error) {
+          if (!controller.signal.aborted) {
+            setShippingQuote(null);
+            setShippingQuoteError(
+              error.response?.data?.message ||
+                "Delivery is not available for this address."
+            );
+          }
+        } finally {
+          if (!controller.signal.aborted) {
+            setShippingQuoteLoading(false);
+          }
+        }
+      }, 350);
+    }, 0);
 
     return () => {
-      clearTimeout(timeoutId);
+      clearTimeout(effectTimeoutId);
+      clearTimeout(requestTimeoutId);
       controller.abort();
     };
-  }, [formValues.city, formValues.province, formValues.area]);
+  }, [city, province, area]);
 
   useEffect(() => {
-    if (!currentUser) return;
+    if (!currentUser) return undefined;
 
-    setFormValues((previous) => ({
-      ...previous,
-      fullName:
-        previous.fullName ||
-        currentUser.fullName ||
-        currentUser.name ||
-        "",
-      email: previous.email || currentUser.email || "",
-      phone: previous.phone || currentUser.phone || "",
-    }));
+    const timeoutId = setTimeout(() => {
+      setFormValues((previous) => ({
+        ...previous,
+        fullName:
+          previous.fullName ||
+          currentUser.fullName ||
+          currentUser.name ||
+          "",
+        email: previous.email || currentUser.email || "",
+        phone: previous.phone || currentUser.phone || "",
+      }));
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [currentUser]);
 
   const handleFieldChange = (field, value) => {

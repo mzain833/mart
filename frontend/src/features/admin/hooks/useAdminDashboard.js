@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import adminService from "../services/adminService";
@@ -40,11 +39,17 @@ const useAdminDashboard = () => {
     const controller = new AbortController();
     controllerRef.current = controller;
 
-    fetchDashboard(controller.signal);
+    const timeoutId = setTimeout(() => {
+      fetchDashboard(controller.signal);
+    }, 0);
 
     return () => {
+      clearTimeout(timeoutId);
       controller.abort();
-      controllerRef.current = null;
+
+      if (controllerRef.current === controller) {
+        controllerRef.current = null;
+      }
     };
   }, [fetchDashboard]);
 

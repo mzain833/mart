@@ -14,7 +14,7 @@ import AdminLayout from "./features/admin/components/AdminLayout";
 const HomePage = lazy(() => import("./pages/HomePage"));
 const ContactPage = lazy(() => import("./features/contact/pages/ContactPage"));
 const FaqPage = lazy(() => import("./features/faq/pages/FaqPage"));
-
+const AboutPage = lazy(() => import("./pages/AboutPage"));
 const ShopPage = lazy(() => import("./features/products/pages/ShopPage"));
 const ProductDetailsPage = lazy(() => import("./features/products/pages/ProductDetailsPage"));
 
@@ -72,7 +72,7 @@ function App() {
         <Route path="/contact" element={<ContactPage />} />
         <Route path="/faq" element={<FaqPage />} />
         <Route path="/faqs" element={<FaqPage />} />
-
+        <Route path="/about" element={<AboutPage />} />
         <Route path="/shop" element={<ShopPage />} />
         <Route path="/categories" element={<ShopPage />} />
 

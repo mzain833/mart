@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { CheckCircle2, PackageCheck } from "lucide-react";
@@ -80,15 +79,18 @@ const OrderConfirmationPage = () => {
       }
     };
 
-    if (orderId) {
-      loadOrder();
-    } else {
-      setError("Invalid order reference.");
-      setLoading(false);
-    }
+    const timeoutId = setTimeout(() => {
+      if (orderId) {
+        loadOrder();
+      } else {
+        setError("Invalid order reference.");
+        setLoading(false);
+      }
+    }, 0);
 
     return () => {
       isMounted = false;
+      clearTimeout(timeoutId);
     };
   }, [orderId]);
 
@@ -218,7 +220,7 @@ const OrderConfirmationPage = () => {
                     key={item._id || item.sku || index}
                   >
                     <span>
-                      {getItemName(item)} × {item.quantity}
+                      {getItemName(item)} Ã— {item.quantity}
                     </span>
 
                     <strong>

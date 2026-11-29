@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -35,12 +34,12 @@ const STATUS_TRANSITIONS = {
 const CANCELLABLE_STATUSES = ["placed", "confirmed", "processing"];
 
 const formatDate = (value) => {
-  if (!value) return "—";
+  if (!value) return "â€”";
 
   const date = new Date(value);
 
   return Number.isNaN(date.getTime())
-    ? "—"
+    ? "â€”"
     : formatOrderDate(date);
 };
 
@@ -55,7 +54,7 @@ const getPaymentLabel = (status) =>
 const getPaymentMethodLabel = (method) =>
   ({
     cod: "Cash on Delivery",
-  })[method] || method || "—";
+  })[method] || method || "â€”";
 
 const getCustomer = (order) => order?.customer || {};
 
@@ -122,9 +121,14 @@ const AdminOrderDetails = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    loadOrder(controller.signal);
+    const timeoutId = setTimeout(() => {
+      loadOrder(controller.signal);
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [loadOrder]);
 
   const handleStatusUpdate = async (event) => {
@@ -341,9 +345,9 @@ const AdminOrderDetails = () => {
 
                       <div className="admin-order-details__item-info">
                         <strong>{getItemName(item)}</strong>
-                        <span>SKU: {item.sku || "—"}</span>
+                        <span>SKU: {item.sku || "â€”"}</span>
                         <small>
-                          {getItemQuantity(item)} ×{" "}
+                          {getItemQuantity(item)} Ã—{" "}
                           {formatOrderPrice(getItemPrice(item))}
                         </small>
                       </div>

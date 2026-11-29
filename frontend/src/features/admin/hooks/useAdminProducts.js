@@ -1,4 +1,3 @@
-
 import {
   useCallback,
   useEffect,
@@ -68,10 +67,15 @@ const useAdminProducts = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    setIsLoading(true);
-    fetchProducts(controller.signal);
+    const timeoutId = setTimeout(() => {
+      setIsLoading(true);
+      fetchProducts(controller.signal);
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [fetchProducts]);
 
   useEffect(() => {

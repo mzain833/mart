@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -26,12 +25,12 @@ import {
 import "./admin-customer-details.css";
 
 const formatDate = (value) => {
-  if (!value) return "—";
+  if (!value) return "â€”";
 
   const date = new Date(value);
 
   return Number.isNaN(date.getTime())
-    ? "—"
+    ? "â€”"
     : formatOrderDate(date);
 };
 
@@ -81,9 +80,14 @@ const AdminCustomerDetails = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    loadCustomer(controller.signal);
+    const timeoutId = setTimeout(() => {
+      loadCustomer(controller.signal);
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [loadCustomer]);
 
   const handleStatusToggle = async () => {

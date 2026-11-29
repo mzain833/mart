@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 
 import adminCategoryService from "../services/adminCategoryService";
@@ -38,9 +37,14 @@ const useAdminCategories = () => {
   useEffect(() => {
     const controller = new AbortController();
 
-    fetchCategories(controller.signal);
+    const timeoutId = setTimeout(() => {
+      fetchCategories(controller.signal);
+    }, 0);
 
-    return () => controller.abort();
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
   }, [fetchCategories]);
 
   const refreshCategories = useCallback(() => {

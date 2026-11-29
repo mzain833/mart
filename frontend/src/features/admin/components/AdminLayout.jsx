@@ -69,10 +69,7 @@ const AdminLayout = () => {
 
   const administratorEmail = currentUser?.email || "";
 
-  useEffect(() => {
-    setIsMobileOpen(false);
-  }, [location.pathname]);
-
+  
   useEffect(() => {
     if (!isMobileOpen) return undefined;
 
@@ -162,15 +159,14 @@ const AdminLayout = () => {
 
             return (
               <NavLink
-                key={item.path}
-                to={item.path}
-                end={item.end}
-                className={({ isActive }) =>
-                  `admin-sidebar__link ${
-                    isActive ? "is-active" : ""
-                  }`
-                }
-              >
+  key={item.path}
+  to={item.path}
+  end={item.end}
+  onClick={() => setIsMobileOpen(false)}
+  className={({ isActive }) =>
+    `admin-sidebar__link ${isActive ? "is-active" : ""}`
+  }
+>
                 <Icon size={19} />
                 <span>{item.label}</span>
                 <ChevronLeft

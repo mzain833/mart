@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import {
@@ -85,7 +84,11 @@ const OrderDetailsPage = () => {
   }, [orderId]);
 
   useEffect(() => {
-    loadOrder();
+    const timeoutId = setTimeout(() => {
+      loadOrder();
+    }, 0);
+
+    return () => clearTimeout(timeoutId);
   }, [loadOrder]);
 
   const canCancel =

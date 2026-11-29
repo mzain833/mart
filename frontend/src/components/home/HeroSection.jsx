@@ -1,10 +1,8 @@
-
 export default function HeroSection() {
   return (
     <section className="hero-section">
       <div className="home-container">
         <div className="hero-content">
-
           <span className="hero-eyebrow">
             THE NEXAMART EXPERIENCE
           </span>
@@ -22,7 +20,10 @@ export default function HeroSection() {
           </p>
 
           <div className="hero-actions">
-            <a href="/shop" className="home-button home-button-primary">
+            <a
+              href="/shop"
+              className="home-button home-button-primary"
+            >
               Explore Collection
               <span aria-hidden="true">→</span>
             </a>
@@ -36,7 +37,6 @@ export default function HeroSection() {
             <span className="trust-indicator" />
             A smarter way to shop
           </div>
-
         </div>
 
         <div className="hero-visual" aria-hidden="true">
@@ -58,7 +58,6 @@ export default function HeroSection() {
             </div>
           </div>
         </div>
-
       </div>
     </section>
   );

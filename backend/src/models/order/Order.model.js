@@ -1,6 +1,15 @@
 
 import mongoose from "mongoose";
 
+const ORDER_STATUSES = [
+  "placed",
+  "confirmed",
+  "processing",
+  "shipped",
+  "delivered",
+  "cancelled",
+];
+
 const orderItemSchema = new mongoose.Schema(
   {
     product: {
@@ -86,11 +95,10 @@ const customerSchema = new mongoose.Schema(
       trim: true,
     },
     area: {
-  type: String,
-  required: true,
-  trim: true,
-  maxlength: 150,
-},
+      type: String,
+      default: "",
+      trim: true,
+    },
     province: {
       type: String,
       required: true,
@@ -105,19 +113,58 @@ const customerSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const shippingSnapshotSchema = new mongoose.Schema(
+  {
+    zoneId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "ShippingZone",
+      required: true,
+    },
+    zoneName: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    city: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    province: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    area: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+    deliveryFee: {
+      type: Number,
+      required: true,
+      min: 0,
+    },
+  },
+  { _id: false }
+);
+
 const statusHistorySchema = new mongoose.Schema(
   {
     status: {
       type: String,
       required: true,
-      enum: [
-        "placed",
-        "confirmed",
-        "processing",
-        "shipped",
-        "delivered",
-        "cancelled",
-      ],
+      enum: ORDER_STATUSES,
+    },
+    previousStatus: {
+      type: String,
+      enum: [...ORDER_STATUSES, null],
+      default: null,
+    },
+    changedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
     },
     timestamp: {
       type: Date,
@@ -149,10 +196,10 @@ const orderSchema = new mongoose.Schema(
       index: true,
     },
     guestAccessTokenHash: {
-  type: String,
-  default: null,
-  select: false,
-},
+      type: String,
+      default: null,
+      select: false,
+    },
     customer: {
       type: customerSchema,
       required: true,
@@ -172,48 +219,18 @@ const orderSchema = new mongoose.Schema(
     },
     deliveryFee: {
       type: Number,
-      default: null,
+      required: true,
       min: 0,
+    },
+    shipping: {
+      type: shippingSnapshotSchema,
+      required: true,
     },
     total: {
       type: Number,
       required: true,
       min: 0,
     },
-    shipping: {
-  zoneId: {
-    type: mongoose.Schema.Types.ObjectId,
-    ref: "ShippingZone",
-    required: true,
-  },
-  zoneName: {
-    type: String,
-    required: true,
-    trim: true,
-  },
-  city: {
-    type: String,
-    required: true,
-    trim: true,
-  },
-  province: {
-    type: String,
-    required: true,
-    trim: true,
-  },
-  area: {
-    type: String,
-    required: true,
-    trim: true,
-  },
-  deliveryFee: {
-    type: Number,
-    required: true,
-    min: 0,
-  },
-},
-
-
     deliveryMethod: {
       type: String,
       required: true,
@@ -231,14 +248,7 @@ const orderSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: [
-        "placed",
-        "confirmed",
-        "processing",
-        "shipped",
-        "delivered",
-        "cancelled",
-      ],
+      enum: ORDER_STATUSES,
       default: "placed",
       index: true,
     },

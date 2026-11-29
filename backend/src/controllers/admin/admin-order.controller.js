@@ -1,4 +1,3 @@
-
 import adminOrderService from "../../services/admin/admin-order.service.js";
 import ApiResponse from "../../utils/ApiResponse.js";
 import { HTTP_STATUS } from "../../constants/index.js";
@@ -42,7 +41,8 @@ const updateAdminOrderStatus = async (req, res, next) => {
     const order = await adminOrderService.updateAdminOrderStatus(
       req.params.orderId,
       req.body.status,
-      req.body.note
+      req.body.note,
+      req.user._id
     );
 
     return res.status(HTTP_STATUS.OK).json(
@@ -61,7 +61,8 @@ const cancelAdminOrder = async (req, res, next) => {
   try {
     const order = await adminOrderService.cancelAdminOrder(
       req.params.orderId,
-      req.body.reason
+      req.body.reason,
+      req.user._id
     );
 
     return res.status(HTTP_STATUS.OK).json(

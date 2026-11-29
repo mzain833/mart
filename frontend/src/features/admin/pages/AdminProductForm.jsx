@@ -118,15 +118,16 @@ const AdminProductForm = () => {
 
   // Release temporary image previews.
   useEffect(() => {
-    return () => {
-      objectUrlsRef.current.forEach((url) => {
-        URL.revokeObjectURL(url);
-      });
+  const objectUrls = objectUrlsRef.current;
 
-      objectUrlsRef.current.clear();
-    };
-  }, []);
+  return () => {
+    objectUrls.forEach((url) => {
+      URL.revokeObjectURL(url);
+    });
 
+    objectUrls.clear();
+  };
+}, []);
   // Load existing product in edit mode.
   useEffect(() => {
     if (!isEditMode) return undefined;

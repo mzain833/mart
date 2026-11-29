@@ -30,3 +30,63 @@ body {
   min-width: 320px;
   min-height: 100vh;
 }
+
+
+
+/* =========================================
+   GLOBAL THEME ENFORCEMENT
+========================================= */
+
+html,
+body,
+#root {
+  min-height: 100%;
+}
+
+html {
+  background: var(--color-background);
+  color: var(--color-text-primary);
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+body,
+#root,
+.app-shell {
+  background-color: var(--color-background);
+  color: var(--color-text-primary);
+}
+
+body,
+button,
+input,
+textarea,
+select {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease,
+    border-color 220ms ease;
+}
+
+/* Homepage */
+.home-page {
+  background: var(--home-background);
+  color: var(--home-heading);
+}
+
+/* Shared surfaces */
+:root[data-theme="dark"] .site-header,
+:root[data-theme="dark"] .site-navigation,
+:root[data-theme="dark"] .site-footer {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border);
+}
+
+:root[data-theme="light"] .site-header,
+:root[data-theme="light"] .site-navigation,
+:root[data-theme="light"] .site-footer {
+  background-color: #ffffff;
+  color: #111827;
+}

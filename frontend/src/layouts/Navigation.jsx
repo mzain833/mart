@@ -5,6 +5,7 @@ import { Link } from "react-router-dom";
 const NAVIGATION_ITEMS = [
   { label: "Home", href: "/" },
   { label: "Shop", href: "/shop" },
+  { label: "About Us", href: "/about" },
   { label: "Categories", href: "/categories" },
   { label: "New Arrivals", href: "/new-arrivals" },
   { label: "Best Sellers", href: "/best-sellers" },
