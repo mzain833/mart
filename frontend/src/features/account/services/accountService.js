@@ -71,14 +71,7 @@ const accountService = {
       values
     );
 
-    const user = getUser(response);
-
-    updateSnapshot({
-      currentUser: user,
-      isInitialized: true,
-    });
-
-    return user;
+    return response.data;
   },
 
   async login(values) {

@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 import ShippingZone from "../../models/shipping/ShippingZone.model.js";
@@ -7,34 +8,37 @@ import { HTTP_STATUS } from "../../constants/index.js";
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 100;
-
-const SHIPPING_FEES = Object.freeze({
-  islamabad: 250,
-  rawalpindi: 250,
-  default: 350,
-});
+const MAX_SEARCH_LENGTH = 100;
 
 const SORT_OPTIONS = Object.freeze({
   newest: { createdAt: -1, _id: -1 },
   oldest: { createdAt: 1, _id: 1 },
-  name_asc: { name: 1 },
-  name_desc: { name: -1 },
+  name_asc: { name: 1, _id: 1 },
+  name_desc: { name: -1, _id: -1 },
+  fee_asc: { deliveryFee: 1, _id: 1 },
+  fee_desc: { deliveryFee: -1, _id: -1 },
 });
 
 const normalizeLocation = (value) =>
-  String(value || "").trim().replace(/\s+/g, " ");
+  String(value ?? "").trim().replace(/\s+/g, " ");
 
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 const getLocationFilter = ({ city, province, area }, excludeId = null) => {
   const filter = {
-    city: new RegExp(`^${escapeRegex(normalizeLocation(city))}$`, "i"),
+    city: new RegExp(
+      `^${escapeRegex(normalizeLocation(city))}$`,
+      "i"
+    ),
     province: new RegExp(
       `^${escapeRegex(normalizeLocation(province))}$`,
       "i"
     ),
-    area: new RegExp(`^${escapeRegex(normalizeLocation(area))}$`, "i"),
+    area: new RegExp(
+      `^${escapeRegex(normalizeLocation(area))}$`,
+      "i"
+    ),
   };
 
   if (excludeId) {
@@ -42,12 +46,6 @@ const getLocationFilter = ({ city, province, area }, excludeId = null) => {
   }
 
   return filter;
-};
-
-const getDeliveryFee = (city) => {
-  const normalizedCity = normalizeLocation(city).toLowerCase();
-
-  return SHIPPING_FEES[normalizedCity] ?? SHIPPING_FEES.default;
 };
 
 const validateZoneId = (id) => {
@@ -88,7 +86,7 @@ const ensureUniqueLocation = async (values, excludeId = null) => {
 };
 
 const handleDatabaseError = (error) => {
-  if (error.code === 11000) {
+  if (error?.code === 11000) {
     throw new ApiError(
       HTTP_STATUS.CONFLICT,
       "A shipping zone already exists for this location."
@@ -98,9 +96,22 @@ const handleDatabaseError = (error) => {
   throw error;
 };
 
+const normalizeFee = (fee) => {
+  const value = Number(fee);
+
+  if (!Number.isSafeInteger(value) || value < 0 || value > 1000000) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Delivery fee must be a valid amount between 0 and 1,000,000."
+    );
+  }
+
+  return value;
+};
+
 /**
- * Customer quote and order creation must both use this function.
- * Active zone determines coverage; centralized policy determines fee.
+ * The database is the single source of truth for delivery charges.
+ * This function is shared by checkout quotation and order creation.
  */
 const getShippingQuote = async (address, { session } = {}) => {
   const city = normalizeLocation(address?.city);
@@ -138,7 +149,7 @@ const getShippingQuote = async (address, { session } = {}) => {
     city: zone.city,
     province: zone.province,
     area: zone.area,
-    deliveryFee: getDeliveryFee(zone.city),
+    deliveryFee: zone.deliveryFee,
   };
 };
 
@@ -150,13 +161,18 @@ const getAdminShippingZones = async (query = {}) => {
 
   const limit = Math.min(
     MAX_LIMIT,
-    Math.max(1, Number.parseInt(query.limit, 10) || DEFAULT_LIMIT)
+    Math.max(
+      1,
+      Number.parseInt(query.limit, 10) || DEFAULT_LIMIT
+    )
   );
 
   const filter = {};
 
-  if (query.search?.trim()) {
-    const search = escapeRegex(query.search.trim().slice(0, 100));
+  if (typeof query.search === "string" && query.search.trim()) {
+    const search = escapeRegex(
+      query.search.trim().slice(0, MAX_SEARCH_LENGTH)
+    );
 
     filter.$or = [
       { name: { $regex: search, $options: "i" } },
@@ -197,15 +213,13 @@ const getAdminShippingZones = async (query = {}) => {
 
 const createShippingZone = async (payload) => {
   const values = {
-    ...payload,
     name: normalizeLocation(payload.name),
     city: normalizeLocation(payload.city),
     province: normalizeLocation(payload.province),
     area: normalizeLocation(payload.area),
+    deliveryFee: normalizeFee(payload.deliveryFee),
+    isActive: payload.isActive ?? true,
   };
-
-  // Ignore client/admin fee input and enforce the approved policy.
-  values.deliveryFee = getDeliveryFee(values.city);
 
   await ensureUniqueLocation(values);
 
@@ -218,12 +232,20 @@ const createShippingZone = async (payload) => {
 
 const updateShippingZone = async (id, payload) => {
   const zone = await findZoneOrFail(id);
-  const updates = { ...payload };
+  const updates = {};
 
   for (const field of ["name", "city", "province", "area"]) {
-    if (updates[field] !== undefined) {
-      updates[field] = normalizeLocation(updates[field]);
+    if (payload[field] !== undefined) {
+      updates[field] = normalizeLocation(payload[field]);
     }
+  }
+
+  if (payload.deliveryFee !== undefined) {
+    updates.deliveryFee = normalizeFee(payload.deliveryFee);
+  }
+
+  if (payload.isActive !== undefined) {
+    updates.isActive = payload.isActive;
   }
 
   const nextLocation = {
@@ -239,9 +261,6 @@ const updateShippingZone = async (id, payload) => {
   ) {
     await ensureUniqueLocation(nextLocation, zone._id);
   }
-
-  // Keep stored admin data consistent with the central delivery policy.
-  updates.deliveryFee = getDeliveryFee(nextLocation.city);
 
   Object.assign(zone, updates);
 

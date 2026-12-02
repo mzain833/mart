@@ -15,15 +15,45 @@ const getCookieOptions = () => ({
 
 const register = async (req, res, next) => {
   try {
-    const { user, token } = await authService.register(req.body);
+    await authService.register(req.body);
 
-    res.cookie(COOKIE_NAME, token, getCookieOptions());
-
-    return res.status(HTTP_STATUS.CREATED).json(
+    return res.status(202).json(
       new ApiResponse(
-        HTTP_STATUS.CREATED,
-        { user },
-        "Account created successfully."
+        202,
+        null,
+        "If an account can be created, a verification email will be sent. Please check your inbox."
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+const verifyEmail = async (req, res, next) => {
+  try {
+    await authService.verifyEmail(req.body.token);
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        null,
+        "Email verified successfully. Please sign in."
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resendVerification = async (req, res, next) => {
+  try {
+    await authService.resendVerification(req.body.email);
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        null,
+        "If an unverified account exists, a verification email will be sent."
       )
     );
   } catch (error) {
@@ -66,6 +96,8 @@ const logout = (req, res) => {
 
 const authController = {
   register,
+  verifyEmail,
+  resendVerification,
   login,
   logout,
 };

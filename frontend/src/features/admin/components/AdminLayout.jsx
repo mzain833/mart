@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Users,
   X,
+  Truck,
 } from "lucide-react";
 import {
   NavLink,
@@ -41,6 +42,13 @@ const NAVIGATION_ITEMS = [
     path: "/admin/categories",
     icon: Boxes,
   },
+{
+  label: "Shipping Zones",
+  path: "/admin/shipping-zones",
+  icon: Truck,
+},
+
+
   {
     label: "Orders",
     path: "/admin/orders",

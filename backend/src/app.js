@@ -9,22 +9,41 @@ import authRoutes from "./routes/auth/auth.routes.js";
 import orderRoutes from "./routes/order/order.routes.js";
 import productRoutes from "./routes/product/product.routes.js";
 import adminRoutes from "./routes/admin/admin.routes.js";
-
-import notFoundMiddleware from "./middleware/not-found.middleware.js";
-import errorMiddleware from "./middleware/error.middleware.js";
 import categoryRoutes from "./routes/category/category.routes.js";
 import adminCategoryRoutes from "./routes/category/category.admin.routes.js";
 import shippingRoutes from "./routes/shipping/shipping.routes.js";
 import customerShippingRoutes from "./routes/shipping/customer-shipping.routes.js";
+import noSqlInjectionProtection from "./middleware/security/no-sql-injection.middleware.js";
+import {
+  initializeCsrfSession,
+  generateCsrfToken,
+  csrfProtection,
+} from "./config/csrf.js";
+
+import notFoundMiddleware from "./middleware/not-found.middleware.js";
+import errorMiddleware from "./middleware/error.middleware.js";
+
 const app = express();
 
-// Security
+const isProduction = process.env.NODE_ENV === "production";
+
+// Trust one reverse proxy in production; never trust arbitrary proxies.
+app.set("trust proxy", isProduction ? 1 : false);
+
+// Security headers
 app.use(helmet());
 
+// CORS
 app.use(
   cors({
     origin: process.env.CLIENT_URL,
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-CSRF-Token",
+    ],
   })
 );
 
@@ -32,8 +51,8 @@ app.use(
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
-
-// API rate limiting
+app.use(noSqlInjectionProtection);
+// Global API rate limiting
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 100,
@@ -47,6 +66,9 @@ const apiLimiter = rateLimit({
 
 app.use("/api", apiLimiter);
 
+// CSRF session initialization
+app.use("/api/v1", initializeCsrfSession);
+
 // Health check
 app.get("/api/v1/health", (req, res) => {
   res.status(200).json({
@@ -55,6 +77,35 @@ app.get("/api/v1/health", (req, res) => {
     environment: process.env.NODE_ENV || "development",
   });
 });
+
+// CSRF bootstrap
+app.get("/api/v1/auth/csrf-token", (req, res) => {
+  const csrfToken = generateCsrfToken(req, res);
+
+  return res.status(200).json({
+    success: true,
+    data: { csrfToken },
+  });
+});
+
+// CSRF protection
+app.use("/api/v1", csrfProtection);
+
+// Strict login rate limiting
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  skipSuccessfulRequests: true,
+  message: {
+    success: false,
+    message: "Too many failed login attempts. Please try again after 15 minutes.",
+  },
+});
+
+// Apply only to login endpoint
+app.post("/api/v1/auth/login", loginLimiter);
 
 // API routes
 app.use("/api/v1/products", productRoutes);
@@ -65,6 +116,7 @@ app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/admin/categories", adminCategoryRoutes);
 app.use("/api/v1/admin/shipping-zones", shippingRoutes);
 app.use("/api/v1/shipping", customerShippingRoutes);
+
 // Error handling
 app.use(notFoundMiddleware);
 app.use(errorMiddleware);

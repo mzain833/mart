@@ -1,7 +1,18 @@
 
 import { useState } from "react";
-import { Link, useNavigate,  Navigate } from "react-router-dom";
-import { UserRound, Mail, Phone, LockKeyhole, ArrowRight } from "lucide-react";
+import {
+  Link,
+  useNavigate,
+  Navigate,
+} from "react-router-dom";
+import {
+  UserRound,
+  Mail,
+  Phone,
+  LockKeyhole,
+  ArrowRight,
+} from "lucide-react";
+import { toast } from "sonner";
 
 import MainLayout from "../../../layouts/MainLayout";
 import useAccount from "../hooks/useAccount";
@@ -16,6 +27,49 @@ const initialValues = {
   confirmPassword: "",
 };
 
+const REGISTER_FIELDS = [
+  {
+    name: "fullName",
+    label: "Full Name",
+    type: "text",
+    placeholder: "Your full name",
+    icon: UserRound,
+    autoComplete: "name",
+  },
+  {
+    name: "email",
+    label: "Email Address",
+    type: "email",
+    placeholder: "you@example.com",
+    icon: Mail,
+    autoComplete: "email",
+  },
+  {
+    name: "phone",
+    label: "Phone Number",
+    type: "tel",
+    placeholder: "+92 300 1234567",
+    icon: Phone,
+    autoComplete: "tel",
+  },
+  {
+    name: "password",
+    label: "Password",
+    type: "password",
+    placeholder: "Minimum 8 characters",
+    icon: LockKeyhole,
+    autoComplete: "new-password",
+  },
+  {
+    name: "confirmPassword",
+    label: "Confirm Password",
+    type: "password",
+    placeholder: "Repeat your password",
+    icon: LockKeyhole,
+    autoComplete: "new-password",
+  },
+];
+
 const RegisterPage = () => {
   const navigate = useNavigate();
   const { register, isAuthenticated } = useAccount();
@@ -25,14 +79,22 @@ const RegisterPage = () => {
   const [submitting, setSubmitting] = useState(false);
 
   if (isAuthenticated) {
-  return <Navigate to="/account" replace />;
-}
+    return <Navigate to="/account" replace />;
+  }
 
   const handleChange = (event) => {
     const { name, value } = event.target;
 
-    setValues((previous) => ({ ...previous, [name]: value }));
-    setErrors((previous) => ({ ...previous, [name]: "" }));
+    setValues((previous) => ({
+      ...previous,
+      [name]: value,
+    }));
+
+    setErrors((previous) => ({
+      ...previous,
+      [name]: "",
+      general: "",
+    }));
   };
 
   const handleSubmit = async (event) => {
@@ -41,15 +103,24 @@ const RegisterPage = () => {
     const validationErrors = validateRegistration(values);
     setErrors(validationErrors);
 
-    if (Object.keys(validationErrors).length) return;
+    if (Object.keys(validationErrors).length > 0) {
+      return;
+    }
 
     setSubmitting(true);
 
     try {
       await register(values);
-      navigate("/account", { replace: true });
+
+      toast.success(
+        "If registration can be completed, a verification email will be sent. Please check your inbox."
+      );
+
+      navigate("/login", { replace: true });
     } catch {
-      setErrors({ general: "Unable to create your account." });
+      setErrors({
+        general: "Unable to process registration. Please try again.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -62,54 +133,15 @@ const RegisterPage = () => {
           <div className="auth-brand-mark">N</div>
 
           <span className="account-eyebrow">JOIN NEXAMART</span>
+
           <h1>Create Account</h1>
+
           <p className="auth-description">
             Create your account for a better shopping experience.
           </p>
 
           <form onSubmit={handleSubmit} noValidate>
-            {[
-              {
-                name: "fullName",
-                label: "Full Name",
-                type: "text",
-                placeholder: "Your full name",
-                icon: UserRound,
-                autoComplete: "name",
-              },
-              {
-                name: "email",
-                label: "Email Address",
-                type: "email",
-                placeholder: "you@example.com",
-                icon: Mail,
-                autoComplete: "email",
-              },
-              {
-                name: "phone",
-                label: "Phone Number",
-                type: "tel",
-                placeholder: "+92 300 1234567",
-                icon: Phone,
-                autoComplete: "tel",
-              },
-              {
-                name: "password",
-                label: "Password",
-                type: "password",
-                placeholder: "Minimum 8 characters",
-                icon: LockKeyhole,
-                autoComplete: "new-password",
-              },
-              {
-                name: "confirmPassword",
-                label: "Confirm Password",
-                type: "password",
-                placeholder: "Repeat your password",
-                icon: LockKeyhole,
-                autoComplete: "new-password",
-              },
-            ].map((field) => {
+            {REGISTER_FIELDS.map((field) => {
               const Icon = field.icon;
 
               return (
@@ -120,6 +152,7 @@ const RegisterPage = () => {
 
                   <div className="auth-input-wrapper">
                     <Icon size={18} />
+
                     <input
                       id={`register-${field.name}`}
                       name={field.name}
@@ -129,11 +162,19 @@ const RegisterPage = () => {
                       value={values[field.name]}
                       onChange={handleChange}
                       aria-invalid={Boolean(errors[field.name])}
+                      aria-describedby={
+                        errors[field.name]
+                          ? `register-${field.name}-error`
+                          : undefined
+                      }
                     />
                   </div>
 
                   {errors[field.name] && (
-                    <span className="account-error">
+                    <span
+                      id={`register-${field.name}-error`}
+                      className="account-error"
+                    >
                       {errors[field.name]}
                     </span>
                   )}
@@ -142,7 +183,9 @@ const RegisterPage = () => {
             })}
 
             {errors.general && (
-              <p className="account-error">{errors.general}</p>
+              <p className="account-error" role="alert">
+                {errors.general}
+              </p>
             )}
 
             <button
@@ -156,10 +199,9 @@ const RegisterPage = () => {
           </form>
 
           <p className="auth-footer">
-            Already have an account? <Link to="/login">Sign In</Link>
+            Already have an account?{" "}
+            <Link to="/login">Sign In</Link>
           </p>
-
-         
         </section>
       </main>
     </MainLayout>

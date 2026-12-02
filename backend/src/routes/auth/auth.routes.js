@@ -13,6 +13,11 @@ import {
   updateProfileSchema,
 } from "../../validators/auth/auth.validator.js";
 
+import {
+  verifyEmailSchema,
+  resendVerificationSchema,
+} from "../../validators/auth/email-verification.validator.js";
+
 const router = Router();
 
 router.post(
@@ -22,21 +27,26 @@ router.post(
 );
 
 router.post(
+  "/verify-email",
+  validate(verifyEmailSchema),
+  authController.verifyEmail
+);
+
+router.post(
+  "/resend-verification",
+  validate(resendVerificationSchema),
+  authController.resendVerification
+);
+
+router.post(
   "/login",
   validate(loginSchema),
   authController.login
 );
 
-router.post(
-  "/logout",
-  authController.logout
-);
+router.post("/logout", authController.logout);
 
-router.get(
-  "/me",
-  authenticate,
-  userController.getCurrentUser
-);
+router.get("/me", authenticate, userController.getCurrentUser);
 
 router.patch(
   "/profile",

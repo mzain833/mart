@@ -1,123 +1,14 @@
 
-// import getCloudinary from "../../config/cloudinary.js";
-
-// const CLOUDINARY_FOLDER = "nexamart/products";
-
-// const uploadSingleImage = (file) => {
-//   if (!file?.buffer?.length) {
-//     throw new Error("Invalid image file buffer.");
-//   }
-
-//   const cloudinary = getCloudinary();
-
-//   return new Promise((resolve, reject) => {
-//     const stream = cloudinary.uploader.upload_stream(
-//       {
-//         folder: CLOUDINARY_FOLDER,
-//         resource_type: "image",
-//         quality: "auto",
-//         fetch_format: "auto",
-//       },
-//       (error, result) => {
-//         if (error) {
-//           console.error("CLOUDINARY ERROR DETAILS:", {
-//             message: error.message,
-//             http_code: error.http_code,
-//             name: error.name,
-//             response: error.error,
-//           });
-
-//           return reject(error);
-//         }
-
-//         if (!result?.secure_url || !result?.public_id) {
-//           return reject(
-//             new Error("Cloudinary returned an invalid upload response.")
-//           );
-//         }
-
-//         resolve({
-//           url: result.secure_url,
-//           publicId: result.public_id,
-//         });
-//       }
-//     );
-
-//     stream.on("error", reject);
-//     stream.end(file.buffer);
-//   });
-// };
-
-// const deleteProductImages = async (images = []) => {
-//   const validImages = images.filter(
-//     (image) => image?.publicId
-//   );
-
-//   if (!validImages.length) return;
-
-//   const cloudinary = getCloudinary();
-
-//   const results = await Promise.allSettled(
-//     validImages.map((image) =>
-//       cloudinary.uploader.destroy(image.publicId, {
-//         resource_type: "image",
-//         invalidate: true,
-//       })
-//     )
-//   );
-
-//   results.forEach((result) => {
-//     if (result.status === "rejected") {
-//       console.error(
-//         "Cloudinary image cleanup failed:",
-//         result.reason?.message
-//       );
-//     }
-//   });
-// };
-
-// const uploadProductImages = async (files = []) => {
-//   const uploadedImages = [];
-
-//   try {
-//     for (const file of files) {
-//       const image = await uploadSingleImage(file);
-//       uploadedImages.push(image);
-//     }
-
-//     return uploadedImages;
-//   } catch (error) {
-//     try {
-//       await deleteProductImages(uploadedImages);
-//     } catch (cleanupError) {
-//       console.error(
-//         "Cloudinary rollback failed:",
-//         cleanupError.message
-//       );
-//     }
-
-//     throw error;
-//   }
-// };
-
-// const imageService = {
-//   uploadProductImages,
-//   deleteProductImages,
-// };
-
-// export default imageService;
- 
-
-
-
 import getCloudinary from "../../config/cloudinary.js";
+import validateImageFile from "../../utils/imageValidation.js";
+import ApiError from "../../utils/ApiError.js";
+import { HTTP_STATUS } from "../../constants/index.js";
 
 const CLOUDINARY_FOLDER = "nexamart/products";
+const MAX_FILES = 8;
 
 const uploadSingleImage = (file) => {
-  if (!file?.buffer?.length) {
-    throw new Error("Invalid image file buffer.");
-  }
+  validateImageFile(file);
 
   const cloudinaryClient = getCloudinary();
 
@@ -126,6 +17,13 @@ const uploadSingleImage = (file) => {
       {
         folder: CLOUDINARY_FOLDER,
         resource_type: "image",
+
+        allowed_formats: ["jpg", "jpeg", "png", "webp", "avif"],
+
+        use_filename: false,
+        unique_filename: true,
+        overwrite: false,
+
         quality: "auto",
         fetch_format: "auto",
       },
@@ -213,7 +111,17 @@ const deleteProductImages = async (images = []) => {
 
 const uploadProductImages = async (files = []) => {
   if (!Array.isArray(files) || files.length === 0) {
-    throw new Error("At least one image file is required.");
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "At least one image file is required."
+    );
+  }
+
+  if (files.length > MAX_FILES) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      `You can upload a maximum of ${MAX_FILES} images.`
+    );
   }
 
   const uploadedImages = [];
