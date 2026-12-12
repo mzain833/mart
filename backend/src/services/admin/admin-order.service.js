@@ -1,6 +1,7 @@
 import mongoose from "mongoose";
 
 import Order from "../../models/order/Order.model.js";
+import OrderItem from "../../models/order/OrderItem.model.js";
 import Product from "../../models/product/Product.model.js";
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
@@ -287,6 +288,94 @@ const getAdminOrderById = async (orderId) => {
   return order;
 };
 
+/**
+ * Synchronizes every historical/current OrderItem with its parent Order.
+ * sourceLineKey convention: `${order._id}:${itemIndex}`
+ */
+const synchronizeOrderItems = async ({
+  order,
+  status,
+  expectedPreviousStatus,
+  changedBy,
+  reason,
+  changedAt,
+  session,
+}) => {
+  const orderItems = await OrderItem.find({
+    orderId: order._id,
+  }).session(session);
+
+  if (orderItems.length !== order.items.length) {
+    throw new ApiError(
+      HTTP_STATUS.CONFLICT,
+      "Order items are inconsistent. Status update was aborted."
+    );
+  }
+
+  const orderItemsBySourceKey = new Map();
+
+  for (const orderItem of orderItems) {
+    if (orderItemsBySourceKey.has(orderItem.sourceLineKey)) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        "Duplicate order item source keys detected."
+      );
+    }
+
+    orderItemsBySourceKey.set(
+      orderItem.sourceLineKey,
+      orderItem
+    );
+  }
+
+  for (const [index, parentItem] of order.items.entries()) {
+    const sourceLineKey = `${order._id}:${index}`;
+    const orderItem = orderItemsBySourceKey.get(sourceLineKey);
+
+    if (!orderItem) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        `Order item ${sourceLineKey} is missing.`
+      );
+    }
+
+    if (orderItem.status !== expectedPreviousStatus) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        `Order item ${sourceLineKey} has an unexpected status.`
+      );
+    }
+
+    if (
+      String(orderItem.productId) !==
+        String(parentItem.product.productId) ||
+      orderItem.sku !== parentItem.product.sku ||
+      orderItem.quantity !== parentItem.quantity
+    ) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        `Order item ${sourceLineKey} does not match its parent order line.`
+      );
+    }
+
+    orderItem.status = status;
+
+    orderItem.history.push({
+      previousStatus: expectedPreviousStatus,
+      status,
+      changedBy,
+      reason,
+      changedAt,
+    });
+
+    if (status === "delivered") {
+      orderItem.deliveredAt = changedAt;
+    }
+
+    await orderItem.save({ session });
+  }
+};
+
 const updateAdminOrderStatus = async (
   orderId,
   status,
@@ -309,53 +398,65 @@ const updateAdminOrderStatus = async (
     throwBadRequest("Status note cannot exceed 500 characters.");
   }
 
-  const order = await Order.findById(orderId).select("status");
+  const session = await mongoose.startSession();
 
-  if (!order) {
-    throw new ApiError(HTTP_STATUS.NOT_FOUND, "Order not found.");
+  let updatedOrder;
+
+  try {
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+
+      if (!order) {
+        throw new ApiError(
+          HTTP_STATUS.NOT_FOUND,
+          "Order not found."
+        );
+      }
+
+      const previousStatus = order.status;
+      const allowedNextStatuses =
+        STATUS_TRANSITIONS[previousStatus] || [];
+
+      if (!allowedNextStatuses.includes(status)) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          `Order cannot move from ${previousStatus} to ${status}.`
+        );
+      }
+
+      const changedAt = new Date();
+      const reason =
+        normalizedNote || `Order status updated to ${status}.`;
+
+      order.status = status;
+
+      order.statusHistory.push({
+        status,
+        previousStatus,
+        changedBy: adminId,
+        timestamp: changedAt,
+        note: reason,
+      });
+
+      await order.save({ session });
+
+      await synchronizeOrderItems({
+        order,
+        status,
+        expectedPreviousStatus: previousStatus,
+        changedBy: adminId,
+        reason,
+        changedAt,
+        session,
+      });
+
+      updatedOrder = order;
+    });
+  } finally {
+    await session.endSession();
   }
 
-  const previousStatus = order.status;
-  const allowedNextStatuses = STATUS_TRANSITIONS[previousStatus] || [];
-
-  if (!allowedNextStatuses.includes(status)) {
-    throw new ApiError(
-      HTTP_STATUS.CONFLICT,
-      `Order cannot move from ${previousStatus} to ${status}.`
-    );
-  }
-
-  const updatedOrder = await Order.findOneAndUpdate(
-    {
-      _id: orderId,
-      status: previousStatus,
-    },
-    {
-      $set: { status },
-      $push: {
-        statusHistory: {
-          status,
-          previousStatus,
-          changedBy: adminId,
-          timestamp: new Date(),
-          note: normalizedNote || `Order status updated to ${status}.`,
-        },
-      },
-    },
-    {
-      new: true,
-      runValidators: true,
-    }
-  ).lean();
-
-  if (!updatedOrder) {
-    throw new ApiError(
-      HTTP_STATUS.CONFLICT,
-      "Order was updated by another request. Please refresh and try again."
-    );
-  }
-
-  return updatedOrder;
+  return updatedOrder.toObject();
 };
 
 const cancelAdminOrder = async (orderId, reason, adminId) => {
@@ -415,41 +516,32 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
         }
       }
 
-      const updatedOrder = await Order.findOneAndUpdate(
-        {
-          _id: orderId,
-          status: previousStatus,
-        },
-        {
-          $set: {
-            status: "cancelled",
-            cancellationReason: normalizedReason,
-          },
-          $push: {
-            statusHistory: {
-              status: "cancelled",
-              previousStatus,
-              changedBy: adminId,
-              timestamp: new Date(),
-              note: normalizedReason,
-            },
-          },
-        },
-        {
-          new: true,
-          runValidators: true,
-          session,
-        }
-      );
+      const changedAt = new Date();
 
-      if (!updatedOrder) {
-        throw new ApiError(
-          HTTP_STATUS.CONFLICT,
-          "Order status changed. Please refresh and try again."
-        );
-      }
+      order.status = "cancelled";
+      order.cancellationReason = normalizedReason;
 
-      cancelledOrder = updatedOrder;
+      order.statusHistory.push({
+        status: "cancelled",
+        previousStatus,
+        changedBy: adminId,
+        timestamp: changedAt,
+        note: normalizedReason,
+      });
+
+      await order.save({ session });
+
+      await synchronizeOrderItems({
+        order,
+        status: "cancelled",
+        expectedPreviousStatus: previousStatus,
+        changedBy: adminId,
+        reason: normalizedReason,
+        changedAt,
+        session,
+      });
+
+      cancelledOrder = order;
     });
   } finally {
     await session.endSession();

@@ -9,6 +9,9 @@ import adminController from "../../controllers/admin/admin.controller.js";
 import adminOrderController from "../../controllers/admin/admin-order.controller.js";
 import adminCustomerController from "../../controllers/admin/admin-customer.controller.js";
 import {
+  updateProductApprovalSchema,
+} from "../../validators/product/product.validator.js";
+import {
   updateAdminOrderStatusSchema,
   cancelAdminOrderSchema,
 } from "../../validators/order/admin-order.validator.js";
@@ -25,6 +28,11 @@ router.get("/products", adminController.getAdminProducts);
 router.get("/products/:id", adminController.getAdminProductById);
 router.patch("/products/:id/activate", adminController.activateProduct);
 router.patch("/products/:id/deactivate", adminController.deactivateProduct);
+router.patch(
+  "/products/:id/approval",
+  validate(updateProductApprovalSchema),
+  adminController.updateProductApproval
+);
 
 // Order management
 router.get("/orders", adminOrderController.getAdminOrders);

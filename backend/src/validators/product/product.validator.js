@@ -1,7 +1,7 @@
 
 import { z } from "zod";
 
-const productSchema = z.object({
+const productFields = {
   sku: z.string().trim().min(3).max(40)
     .transform((value) => value.toUpperCase()),
 
@@ -30,30 +30,34 @@ const productSchema = z.object({
   badge: z.string().trim().max(60).nullable().optional(),
   description: z.string().trim().min(10).max(3000),
   stock: z.number().int().min(0),
-  isNewArrival: z.boolean().default(false),
-  bestSeller: z.boolean().default(false),
-  isActive: z.boolean().default(true),
-});
 
-export const createProductSchema = productSchema
-  .refine(
-    (data) => Boolean(data.categoryId || data.category),
-    {
-      message: "Please select a product category.",
-      path: ["categoryId"],
-    }
-  )
-  .refine(
-    (data) =>
-      data.compareAtPrice == null ||
-      data.compareAtPrice > data.price,
-    {
-      message: "Compare-at price must be greater than the selling price.",
-      path: ["compareAtPrice"],
-    }
-  );
+  // No schema defaults here: this object is also used to build partial update
+  // schemas, and Zod defaults survive `partial()`. Defaults would otherwise
+  // silently reset flags and re-activate a deactivated product on any edit.
+  // Mongoose applies the create defaults for new documents instead.
+  isNewArrival: z.boolean().optional(),
+  bestSeller: z.boolean().optional(),
+  isActive: z.boolean().optional(),
+};
 
-export const updateProductSchema = productSchema
+const requireCategory = (data) => Boolean(data.categoryId || data.category);
+
+const compareAtPriceMustBeHigher = (data) =>
+  data.compareAtPrice == null || data.compareAtPrice > data.price;
+
+export const productBaseSchema = z.object(productFields);
+
+export const createProductSchema = productBaseSchema
+  .refine(requireCategory, {
+    message: "Please select a product category.",
+    path: ["categoryId"],
+  })
+  .refine(compareAtPriceMustBeHigher, {
+    message: "Compare-at price must be greater than the selling price.",
+    path: ["compareAtPrice"],
+  });
+
+export const updateProductSchema = productBaseSchema
   .partial()
   .omit({ sku: true })
   .refine((data) => Object.keys(data).length > 0, {
@@ -68,5 +72,19 @@ export const updateProductSchema = productSchema
     {
       message: "Compare-at price must be greater than the selling price.",
       path: ["compareAtPrice"],
+    }
+  );
+
+export const updateProductApprovalSchema = z
+  .object({
+    status: z.enum(["approved", "rejected"]),
+    reason: z.string().trim().min(5).max(1000).optional(),
+  })
+  .strict()
+  .refine(
+    (data) => data.status !== "rejected" || Boolean(data.reason),
+    {
+      message: "A rejection reason is required.",
+      path: ["reason"],
     }
   );

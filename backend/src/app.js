@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -13,7 +12,11 @@ import categoryRoutes from "./routes/category/category.routes.js";
 import adminCategoryRoutes from "./routes/category/category.admin.routes.js";
 import shippingRoutes from "./routes/shipping/shipping.routes.js";
 import customerShippingRoutes from "./routes/shipping/customer-shipping.routes.js";
+import vendorRoutes from "./routes/vendor/vendor.routes.js";
+import vendorSelfRoutes from "./routes/vendor/vendor-self.routes.js";
+import adminVendorRoutes from "./routes/vendor/admin-vendor.routes.js";
 import noSqlInjectionProtection from "./middleware/security/no-sql-injection.middleware.js";
+
 import {
   initializeCsrfSession,
   generateCsrfToken,
@@ -43,6 +46,7 @@ app.use(
       "Content-Type",
       "Authorization",
       "X-CSRF-Token",
+      "Idempotency-Key",
     ],
   })
 );
@@ -52,6 +56,7 @@ app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
 app.use(noSqlInjectionProtection);
+
 // Global API rate limiting
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
@@ -100,7 +105,8 @@ const loginLimiter = rateLimit({
   skipSuccessfulRequests: true,
   message: {
     success: false,
-    message: "Too many failed login attempts. Please try again after 15 minutes.",
+    message:
+      "Too many failed login attempts. Please try again after 15 minutes.",
   },
 });
 
@@ -111,11 +117,17 @@ app.post("/api/v1/auth/login", loginLimiter);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/orders", orderRoutes);
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/admin/vendors", adminVendorRoutes);
 app.use("/api/v1/admin", adminRoutes);
 app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/admin/categories", adminCategoryRoutes);
 app.use("/api/v1/admin/shipping-zones", shippingRoutes);
 app.use("/api/v1/shipping", customerShippingRoutes);
+
+// Vendor routes
+app.use("/api/v1/vendors", vendorRoutes);
+app.use("/api/v1/vendor-applications", vendorRoutes);
+app.use("/api/v1/vendor", vendorSelfRoutes);
 
 // Error handling
 app.use(notFoundMiddleware);

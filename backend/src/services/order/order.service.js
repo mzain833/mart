@@ -1,431 +1,19 @@
 
-// import { randomBytes, randomUUID, createHash } from "node:crypto";
-
-// import mongoose from "mongoose";
-
-// import Order from "../../models/order/Order.model.js";
-// import Product from "../../models/product/Product.model.js";
-
-// import shippingService from "../shipping/shipping.service.js";
-
-// import ApiError from "../../utils/ApiError.js";
-// import { HTTP_STATUS } from "../../constants/index.js";
-
-// const MAX_ORDER_QUANTITY = 100;
-// const GUEST_TOKEN_BYTES = 32;
-
-// const generateOrderNumber = () =>
-//   `NEXA-${Date.now().toString().slice(-8)}-${randomUUID()
-//     .replace(/-/g, "")
-//     .slice(0, 8)
-//     .toUpperCase()}`;
-
-// const generateGuestAccessToken = () =>
-//   randomBytes(GUEST_TOKEN_BYTES).toString("hex");
-
-// const hashGuestAccessToken = (token) =>
-//   createHash("sha256").update(token).digest("hex");
-
-// const normalizeEmail = (email) =>
-//   String(email || "").trim().toLowerCase();
-
-// const sanitizeOrder = (order) => {
-//   if (!order) return null;
-
-//   const safeOrder = order.toObject
-//     ? order.toObject()
-//     : { ...order };
-
-//   delete safeOrder.guestAccessTokenHash;
-
-//   return safeOrder;
-// };
-
-// const validateOrderId = (orderId) => {
-//   if (!mongoose.isValidObjectId(orderId)) {
-//     throw new ApiError(
-//       HTTP_STATUS.BAD_REQUEST,
-//       "Invalid order ID."
-//     );
-//   }
-// };
-
-// const createOrder = async ({
-//   customer,
-//   items,
-//   deliveryMethod,
-//   paymentMethod,
-//   userId = null,
-// }) => {
-//   if (!customer || !Array.isArray(items) || items.length === 0) {
-//     throw new ApiError(
-//       HTTP_STATUS.BAD_REQUEST,
-//       "Required order information is missing."
-//     );
-//   }
-
-//   if (paymentMethod !== "cod") {
-//     throw new ApiError(
-//       HTTP_STATUS.BAD_REQUEST,
-//       "Currently, only Cash on Delivery is available."
-//     );
-//   }
-
-//   if (deliveryMethod !== "standard") {
-//   throw new ApiError(
-//     HTTP_STATUS.BAD_REQUEST,
-//     "Currently, only standard delivery is available."
-//   );
-// }
-
-//   if (items.length > 50) {
-//     throw new ApiError(
-//       HTTP_STATUS.BAD_REQUEST,
-//       "An order cannot contain more than 50 products."
-//     );
-//   }
-
-//   const normalizedItems = items.map((item) => ({
-//     sku: String(item.sku || "").trim().toUpperCase(),
-//     quantity: Number(item.quantity),
-//   }));
-
-//   const uniqueSkus = new Set(
-//     normalizedItems.map((item) => item.sku)
-//   );
-
-//   if (
-//     uniqueSkus.size !== normalizedItems.length ||
-//     normalizedItems.some(
-//       (item) =>
-//         !item.sku ||
-//         !Number.isInteger(item.quantity) ||
-//         item.quantity < 1 ||
-//         item.quantity > MAX_ORDER_QUANTITY
-//     )
-//   ) {
-//     throw new ApiError(
-//       HTTP_STATUS.BAD_REQUEST,
-//       "Invalid or duplicate products in your order."
-//     );
-//   }
-
-//   const guestAccessToken = userId
-//     ? null
-//     : generateGuestAccessToken();
-
-//   const guestAccessTokenHash = guestAccessToken
-//     ? hashGuestAccessToken(guestAccessToken)
-//     : null;
-
-//   const session = await mongoose.startSession();
-
-//   let createdOrder;
-
-//   try {
-//     await session.withTransaction(async () => {
-//       const products = await Product.find({
-//         sku: { $in: normalizedItems.map((item) => item.sku) },
-//         isActive: true,
-//       }).session(session);
-
-//       const shippingQuote = await shippingService.getShippingQuote(
-//   {
-//     city: customer.city,
-//     province: customer.province,
-//     area: customer.area,
-//   },
-//   { session }
-// );
-
-//       if (products.length !== normalizedItems.length) {
-//         throw new ApiError(
-//           HTTP_STATUS.NOT_FOUND,
-//           "One or more products are unavailable."
-//         );
-//       }
-
-//       const productMap = new Map(
-//         products.map((product) => [product.sku, product])
-//       );
-
-//       const orderItems = [];
-//       let subtotal = 0;
-
-//       for (const item of normalizedItems) {
-//         const product = productMap.get(item.sku);
-
-//         if (!product) {
-//           throw new ApiError(
-//             HTTP_STATUS.NOT_FOUND,
-//             `Product ${item.sku} was not found.`
-//           );
-//         }
-
-//         if (product.stock < item.quantity) {
-//           throw new ApiError(
-//             HTTP_STATUS.CONFLICT,
-//             `Insufficient stock for ${product.name}.`
-//           );
-//         }
-
-//         const unitPrice = Number(product.price);
-//         const lineTotal = unitPrice * item.quantity;
-
-//         if (
-//           !Number.isFinite(unitPrice) ||
-//           unitPrice < 0 ||
-//           !Number.isFinite(lineTotal)
-//         ) {
-//           throw new ApiError(
-//             HTTP_STATUS.INTERNAL_SERVER_ERROR,
-//             "Invalid product pricing configuration."
-//           );
-//         }
-
-//         subtotal += lineTotal;
-
-//         orderItems.push({
-//           product: {
-//             productId: product._id,
-//             sku: product.sku,
-//             name: product.name,
-//             slug: product.slug,
-//             image: product.image,
-//           },
-//           quantity: item.quantity,
-//           unitPrice,
-//           lineTotal,
-//         });
-//       }
-
-//       for (const item of normalizedItems) {
-//         const product = productMap.get(item.sku);
-
-//         const stockUpdate = await Product.updateOne(
-//           {
-//             _id: product._id,
-//             isActive: true,
-//             stock: { $gte: item.quantity },
-//           },
-//           {
-//             $inc: { stock: -item.quantity },
-//           },
-//           { session }
-//         );
-
-//         if (stockUpdate.modifiedCount !== 1) {
-//           throw new ApiError(
-//             HTTP_STATUS.CONFLICT,
-//             `Stock changed for ${product.name}. Please try again.`
-//           );
-//         }
-//       }
-
-//       const orderData = {
-//         orderNumber: generateOrderNumber(),
-//         user: userId || null,
-//         guestAccessTokenHash,
-//         customer: {
-//           fullName: customer.fullName.trim(),
-//           email: normalizeEmail(customer.email),
-//           phone: customer.phone.trim(),
-//           addressLine1: customer.addressLine1.trim(),
-//           addressLine2: customer.addressLine2?.trim() || "",
-//           city: customer.city.trim(),
-//           province: customer.province.trim(),
-//           postalCode: customer.postalCode.trim(),
-//         },
-//         items: orderItems,
-//         subtotal,
-//         deliveryFee: null,
-//         total: subtotal,
-//         deliveryMethod,
-//         paymentMethod: "cod",
-//         paymentStatus: "pending",
-//         status: "placed",
-//         statusHistory: [
-//           {
-//             status: "placed",
-//             timestamp: new Date(),
-//             note: "Your order has been successfully placed.",
-//           },
-//         ],
-//       };
-
-//       const [order] = await Order.create(
-//         [orderData],
-//         { session }
-//       );
-
-//       createdOrder = order;
-//     });
-//   } finally {
-//     await session.endSession();
-//   }
-
-//   return {
-//     order: sanitizeOrder(createdOrder),
-//     guestAccessToken,
-//   };
-// };
-
-// const getCustomerOrders = async (userId) => {
-//   return Order.find({ user: userId })
-//     .sort({ createdAt: -1 })
-//     .lean();
-// };
-
-// const getCustomerOrderById = async (orderId, userId) => {
-//   validateOrderId(orderId);
-
-//   const order = await Order.findOne({
-//     _id: orderId,
-//     user: userId,
-//   }).lean();
-
-//   if (!order) {
-//     throw new ApiError(
-//       HTTP_STATUS.NOT_FOUND,
-//       "Order not found."
-//     );
-//   }
-
-//   return order;
-// };
-
-// const getGuestOrderConfirmation = async (
-//   orderId,
-//   accessToken
-// ) => {
-//   validateOrderId(orderId);
-
-//   if (
-//     typeof accessToken !== "string" ||
-//     !/^[a-f\d]{64}$/i.test(accessToken)
-//   ) {
-//     throw new ApiError(
-//       HTTP_STATUS.UNAUTHORIZED,
-//       "Invalid order access credentials."
-//     );
-//   }
-
-//   const tokenHash = hashGuestAccessToken(accessToken);
-
-//   const order = await Order.findOne({
-//     _id: orderId,
-//     user: null,
-//     guestAccessTokenHash: tokenHash,
-//   })
-//     .select("+guestAccessTokenHash")
-//     .lean();
-
-//   if (!order) {
-//     throw new ApiError(
-//       HTTP_STATUS.NOT_FOUND,
-//       "Order not found or access denied."
-//     );
-//   }
-
-//   delete order.guestAccessTokenHash;
-
-//   return order;
-// };
-
-// const cancelOrder = async (orderId, userId, reason) => {
-//   validateOrderId(orderId);
-
-//   const normalizedReason = String(reason || "").trim();
-
-//   if (
-//     normalizedReason.length < 5 ||
-//     normalizedReason.length > 500
-//   ) {
-//     throw new ApiError(
-//       HTTP_STATUS.BAD_REQUEST,
-//       "Cancellation reason must contain 5 to 500 characters."
-//     );
-//   }
-
-//   const session = await mongoose.startSession();
-
-//   let cancelledOrder;
-
-//   try {
-//     await session.withTransaction(async () => {
-//       const order = await Order.findOne({
-//         _id: orderId,
-//         user: userId,
-//       }).session(session);
-
-//       if (!order) {
-//         throw new ApiError(
-//           HTTP_STATUS.NOT_FOUND,
-//           "Order not found."
-//         );
-//       }
-
-//       if (
-//         !["placed", "confirmed", "processing"].includes(
-//           order.status
-//         )
-//       ) {
-//         throw new ApiError(
-//           HTTP_STATUS.BAD_REQUEST,
-//           "This order is no longer eligible for cancellation."
-//         );
-//       }
-
-//       for (const item of order.items) {
-//         const stockUpdate = await Product.updateOne(
-//           { _id: item.product.productId },
-//           { $inc: { stock: item.quantity } },
-//           { session }
-//         );
-
-//         if (stockUpdate.matchedCount !== 1) {
-//           throw new ApiError(
-//             HTTP_STATUS.CONFLICT,
-//             "Unable to restore product inventory."
-//           );
-//         }
-//       }
-
-//       order.status = "cancelled";
-//       order.cancellationReason = normalizedReason;
-
-//       order.statusHistory.push({
-//         status: "cancelled",
-//         timestamp: new Date(),
-//         note: normalizedReason,
-//       });
-
-//       await order.save({ session });
-
-//       cancelledOrder = order;
-//     });
-//   } finally {
-//     await session.endSession();
-//   }
-
-//   return sanitizeOrder(cancelledOrder);
-// };
-
-// const orderService = {
-//   createOrder,
-//   getCustomerOrders,
-//   getCustomerOrderById,
-//   getGuestOrderConfirmation,
-//   cancelOrder,
-// };
-
-// export default orderService;
-import { randomBytes, randomUUID, createHash } from "node:crypto";
+import {
+  randomBytes,
+  randomUUID,
+  createHash,
+  createHmac,
+  createCipheriv,
+  createDecipheriv,
+} from "node:crypto";
 
 import mongoose from "mongoose";
 
 import Order from "../../models/order/Order.model.js";
+import OrderItem from "../../models/order/OrderItem.model.js";
 import Product from "../../models/product/Product.model.js";
+import Vendor from "../../models/vendor/Vendor.Model.js";
 import shippingService from "../shipping/shipping.service.js";
 
 import ApiError from "../../utils/ApiError.js";
@@ -433,6 +21,23 @@ import { HTTP_STATUS } from "../../constants/index.js";
 
 const MAX_ORDER_QUANTITY = 100;
 const GUEST_TOKEN_BYTES = 32;
+const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
+const IDEMPOTENCY_LOOKUP_ATTEMPTS = 6;
+
+const getEncryptionKey = () => {
+  const secret = process.env.JWT_SECRET;
+
+  if (!secret || Buffer.byteLength(secret, "utf8") < 64) {
+    throw new ApiError(
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
+      "Order security configuration is unavailable."
+    );
+  }
+
+  return createHmac("sha256", secret)
+    .update("nexamart:guest-order-token-encryption:v1")
+    .digest();
+};
 
 const generateOrderNumber = () =>
   `NEXA-${Date.now().toString().slice(-8)}-${randomUUID()
@@ -446,6 +51,61 @@ const generateGuestAccessToken = () =>
 const hashGuestAccessToken = (token) =>
   createHash("sha256").update(token).digest("hex");
 
+const encryptGuestAccessToken = (token) => {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), iv);
+
+  const encrypted = Buffer.concat([
+    cipher.update(token, "utf8"),
+    cipher.final(),
+  ]);
+
+  return [
+    iv.toString("hex"),
+    cipher.getAuthTag().toString("hex"),
+    encrypted.toString("hex"),
+  ].join(".");
+};
+
+const decryptGuestAccessToken = (encryptedToken) => {
+  if (typeof encryptedToken !== "string") return null;
+
+  const [ivHex, authTagHex, ciphertextHex] = encryptedToken.split(".");
+
+  if (
+    !ivHex ||
+    !authTagHex ||
+    !ciphertextHex ||
+    ivHex.length !== 24 ||
+    authTagHex.length !== 32
+  ) {
+    throw new ApiError(
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
+      "Guest order access credentials could not be recovered."
+    );
+  }
+
+  try {
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      getEncryptionKey(),
+      Buffer.from(ivHex, "hex")
+    );
+
+    decipher.setAuthTag(Buffer.from(authTagHex, "hex"));
+
+    return Buffer.concat([
+      decipher.update(Buffer.from(ciphertextHex, "hex")),
+      decipher.final(),
+    ]).toString("utf8");
+  } catch {
+    throw new ApiError(
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
+      "Guest order access credentials could not be recovered."
+    );
+  }
+};
+
 const normalizeEmail = (email) =>
   String(email || "").trim().toLowerCase();
 
@@ -457,16 +117,317 @@ const sanitizeOrder = (order) => {
     : { ...order };
 
   delete safeOrder.guestAccessTokenHash;
+  delete safeOrder.idempotencyScope;
+  delete safeOrder.idempotencyKey;
+  delete safeOrder.idempotencyRequestHash;
+  delete safeOrder.guestAccessTokenEncrypted;
 
   return safeOrder;
 };
 
 const validateOrderId = (orderId) => {
   if (!mongoose.isValidObjectId(orderId)) {
+    throw new ApiError(HTTP_STATUS.BAD_REQUEST, "Invalid order ID.");
+  }
+};
+
+const normalizeOrderItems = (items) => {
+  const normalizedItems = items.map((item) => {
+    const productId =
+      item.productId === undefined || item.productId === null
+        ? null
+        : String(item.productId).trim();
+
+    const sku = String(item.sku || "").trim().toUpperCase();
+    const quantity = Number(item.quantity);
+
+    if (
+      (productId && !mongoose.isValidObjectId(productId)) ||
+      (!productId && !sku) ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1 ||
+      quantity > MAX_ORDER_QUANTITY
+    ) {
+      throw new ApiError(
+        HTTP_STATUS.BAD_REQUEST,
+        "Invalid product information in your order."
+      );
+    }
+
+    return { productId, sku, quantity };
+  });
+
+  if (normalizedItems.length > 50) {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
-      "Invalid order ID."
+      "An order cannot contain more than 50 products."
     );
+  }
+
+  return normalizedItems;
+};
+
+const createIdempotencyScope = ({ userId, customer }) => {
+  if (userId) return `user:${userId.toString()}`;
+
+  const guestIdentity = [
+    normalizeEmail(customer.email),
+    String(customer.phone || "").trim(),
+  ].join("|");
+
+  const guestHash = createHmac("sha256", process.env.JWT_SECRET)
+    .update(guestIdentity)
+    .digest("hex");
+
+  return `guest:${guestHash}`;
+};
+
+const createRequestFingerprint = ({
+  customer,
+  items,
+  deliveryMethod,
+  paymentMethod,
+}) => {
+  const canonicalPayload = {
+    customer: {
+      fullName: String(customer.fullName || "").trim(),
+      email: normalizeEmail(customer.email),
+      phone: String(customer.phone || "").trim(),
+      addressLine1: String(customer.addressLine1 || "").trim(),
+      addressLine2: String(customer.addressLine2 || "").trim(),
+      city: String(customer.city || "").trim(),
+      province: String(customer.province || "").trim(),
+      area: String(customer.area || "").trim(),
+      postalCode: String(customer.postalCode || "").trim(),
+    },
+    items: items
+      .map(({ productId, sku, quantity }) => ({
+        productId: productId || null,
+        sku: sku || "",
+        quantity,
+      }))
+      .sort((a, b) =>
+        `${a.productId || a.sku}`.localeCompare(
+          `${b.productId || b.sku}`
+        )
+      ),
+    deliveryMethod,
+    paymentMethod,
+  };
+
+  return createHash("sha256")
+    .update(JSON.stringify(canonicalPayload))
+    .digest("hex");
+};
+
+const findExistingIdempotentOrder = async (scope, key) => {
+  for (let attempt = 0; attempt < IDEMPOTENCY_LOOKUP_ATTEMPTS; attempt += 1) {
+    const order = await Order.findOne({
+      idempotencyScope: scope,
+      idempotencyKey: key,
+    })
+      .select(
+        "+idempotencyScope +idempotencyKey +idempotencyRequestHash +guestAccessTokenEncrypted"
+      )
+      .lean();
+
+    if (order) return order;
+
+    if (attempt < IDEMPOTENCY_LOOKUP_ATTEMPTS - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
+  return null;
+};
+
+const resolveIdempotentReplay = async ({
+  scope,
+  key,
+  requestHash,
+}) => {
+  const existingOrder = await findExistingIdempotentOrder(scope, key);
+
+  if (!existingOrder) return null;
+
+  if (existingOrder.idempotencyRequestHash !== requestHash) {
+    throw new ApiError(
+      HTTP_STATUS.CONFLICT,
+      "This Idempotency-Key has already been used with a different order request."
+    );
+  }
+
+  const guestAccessToken = existingOrder.guestAccessTokenEncrypted
+    ? decryptGuestAccessToken(existingOrder.guestAccessTokenEncrypted)
+    : null;
+
+  return {
+    order: sanitizeOrder(existingOrder),
+    guestAccessToken,
+    replayed: true,
+  };
+};
+
+const isIdempotencyDuplicateError = (error) =>
+  error?.code === 11000 &&
+  (
+    error?.keyPattern?.idempotencyScope ||
+    error?.message?.includes("unique_order_idempotency_scope_key")
+  );
+
+const resolveOrderProducts = async (normalizedItems, session) => {
+  const lookupConditions = normalizedItems.map((item) =>
+    item.productId ? { _id: item.productId } : { sku: item.sku }
+  );
+
+  const products = await Product.find({
+    $or: lookupConditions,
+    isActive: true,
+    approvalStatus: "approved",
+  }).session(session);
+
+  const resolvedItems = [];
+  const resolvedProductIds = new Set();
+
+  for (const item of normalizedItems) {
+    let product;
+
+    if (item.productId) {
+      product = products.find(
+        (candidate) => candidate._id.toString() === item.productId
+      );
+
+      if (product && item.sku && product.sku !== item.sku) {
+        throw new ApiError(
+          HTTP_STATUS.BAD_REQUEST,
+          "Product information does not match."
+        );
+      }
+    } else {
+      const skuMatches = products.filter(
+        (candidate) => candidate.sku === item.sku
+      );
+
+      if (skuMatches.length > 1) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          `SKU ${item.sku} is ambiguous. Please refresh your cart.`
+        );
+      }
+
+      product = skuMatches[0];
+    }
+
+    if (!product) {
+      throw new ApiError(
+        HTTP_STATUS.NOT_FOUND,
+        "One or more products are unavailable or not approved."
+      );
+    }
+
+    const productId = product._id.toString();
+
+    if (resolvedProductIds.has(productId)) {
+      throw new ApiError(
+        HTTP_STATUS.BAD_REQUEST,
+        "Duplicate products are not allowed in an order."
+      );
+    }
+
+    if (!product.vendorId) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        `Product ${product.name} has not been assigned to a vendor.`
+      );
+    }
+
+    resolvedProductIds.add(productId);
+    resolvedItems.push({ ...item, product });
+  }
+
+  return resolvedItems;
+};
+
+const resolveApprovedVendors = async (resolvedItems, session) => {
+  const vendorIds = [
+    ...new Set(
+      resolvedItems.map((item) => item.product.vendorId.toString())
+    ),
+  ];
+
+  const vendors = await Vendor.find({
+    _id: { $in: vendorIds },
+    status: "approved",
+  }).session(session);
+
+  const vendorMap = new Map(
+    vendors.map((vendor) => [vendor._id.toString(), vendor])
+  );
+
+  for (const item of resolvedItems) {
+    const vendor = vendorMap.get(item.product.vendorId.toString());
+
+    if (!vendor) {
+      throw new ApiError(
+        HTTP_STATUS.CONFLICT,
+        `The vendor for ${item.product.name} is not approved.`
+      );
+    }
+
+    const commissionRate = Number(vendor.commissionRate?.toString());
+
+    if (
+      !Number.isFinite(commissionRate) ||
+      commissionRate < 0 ||
+      commissionRate > 1
+    ) {
+      throw new ApiError(
+        HTTP_STATUS.INTERNAL_SERVER_ERROR,
+        "Vendor commission configuration is invalid."
+      );
+    }
+
+    item.vendor = vendor;
+  }
+};
+
+const synchronizeOrderItemStatus = async ({
+  order,
+  status,
+  changedBy = null,
+  reason,
+  session,
+}) => {
+  const orderItems = await OrderItem.find({
+    orderId: order._id,
+  }).session(session);
+
+  if (orderItems.length !== order.items.length) {
+    throw new ApiError(
+      HTTP_STATUS.CONFLICT,
+      "Order item records are incomplete. Status update was not applied."
+    );
+  }
+
+  const changedAt = new Date();
+
+  for (const orderItem of orderItems) {
+    const previousStatus = orderItem.status;
+
+    orderItem.status = status;
+    orderItem.history.push({
+      previousStatus,
+      status,
+      changedBy,
+      reason,
+      changedAt,
+    });
+
+    if (status === "delivered") {
+      orderItem.deliveredAt = changedAt;
+    }
+
+    await orderItem.save({ session });
   }
 };
 
@@ -476,11 +437,22 @@ const createOrder = async ({
   deliveryMethod,
   paymentMethod,
   userId = null,
+  idempotencyKey,
 }) => {
   if (!customer || !Array.isArray(items) || items.length === 0) {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
       "Required order information is missing."
+    );
+  }
+
+  if (
+    typeof idempotencyKey !== "string" ||
+    !IDEMPOTENCY_KEY_PATTERN.test(idempotencyKey)
+  ) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "A valid Idempotency-Key header is required."
     );
   }
 
@@ -498,45 +470,30 @@ const createOrder = async ({
     );
   }
 
-  if (items.length > 50) {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      "An order cannot contain more than 50 products."
-    );
-  }
+  const normalizedItems = normalizeOrderItems(items);
+  const scope = createIdempotencyScope({ userId, customer });
+  const requestHash = createRequestFingerprint({
+    customer,
+    items: normalizedItems,
+    deliveryMethod,
+    paymentMethod,
+  });
 
-  const normalizedItems = items.map((item) => ({
-    sku: String(item.sku || "").trim().toUpperCase(),
-    quantity: Number(item.quantity),
-  }));
+  const existingResult = await resolveIdempotentReplay({
+    scope,
+    key: idempotencyKey,
+    requestHash,
+  });
 
-  const uniqueSkus = new Set(
-    normalizedItems.map((item) => item.sku)
-  );
+  if (existingResult) return existingResult;
 
-  if (
-    uniqueSkus.size !== normalizedItems.length ||
-    normalizedItems.some(
-      (item) =>
-        !item.sku ||
-        !Number.isInteger(item.quantity) ||
-        item.quantity < 1 ||
-        item.quantity > MAX_ORDER_QUANTITY
-    )
-  ) {
-    throw new ApiError(
-      HTTP_STATUS.BAD_REQUEST,
-      "Invalid or duplicate products in your order."
-    );
-  }
-
-  const guestAccessToken = userId
-    ? null
-    : generateGuestAccessToken();
-
+  const guestAccessToken = userId ? null : generateGuestAccessToken();
   const guestAccessTokenHash = guestAccessToken
     ? hashGuestAccessToken(guestAccessToken)
     : null;
+  const guestAccessTokenEncrypted = guestAccessToken
+    ? encryptGuestAccessToken(guestAccessToken)
+    : undefined;
 
   const session = await mongoose.startSession();
 
@@ -553,36 +510,31 @@ const createOrder = async ({
         { session }
       );
 
-      const products = await Product.find({
-        sku: { $in: normalizedItems.map((item) => item.sku) },
-        isActive: true,
-      }).session(session);
-
-      if (products.length !== normalizedItems.length) {
+      if (
+        !shippingQuote ||
+        !Number.isFinite(Number(shippingQuote.deliveryFee)) ||
+        Number(shippingQuote.deliveryFee) < 0
+      ) {
         throw new ApiError(
-          HTTP_STATUS.NOT_FOUND,
-          "One or more products are unavailable."
+          HTTP_STATUS.CONFLICT,
+          "A valid delivery quote is unavailable."
         );
       }
 
-      const productMap = new Map(
-        products.map((product) => [product.sku, product])
+      const resolvedItems = await resolveOrderProducts(
+        normalizedItems,
+        session
       );
+
+      await resolveApprovedVendors(resolvedItems, session);
 
       const orderItems = [];
       let subtotal = 0;
 
-      for (const item of normalizedItems) {
-        const product = productMap.get(item.sku);
+      for (const item of resolvedItems) {
+        const { product, quantity } = item;
 
-        if (!product) {
-          throw new ApiError(
-            HTTP_STATUS.NOT_FOUND,
-            `Product ${item.sku} was not found.`
-          );
-        }
-
-        if (product.stock < item.quantity) {
+        if (product.stock < quantity) {
           throw new ApiError(
             HTTP_STATUS.CONFLICT,
             `Insufficient stock for ${product.name}.`
@@ -590,7 +542,7 @@ const createOrder = async ({
         }
 
         const unitPrice = Number(product.price);
-        const lineTotal = unitPrice * item.quantity;
+        const lineTotal = unitPrice * quantity;
 
         if (
           !Number.isFinite(unitPrice) ||
@@ -613,39 +565,49 @@ const createOrder = async ({
             slug: product.slug,
             image: product.image,
           },
-          quantity: item.quantity,
+          quantity,
           unitPrice,
           lineTotal,
         });
       }
 
-      for (const item of normalizedItems) {
-        const product = productMap.get(item.sku);
+      if (!Number.isFinite(subtotal)) {
+        throw new ApiError(
+          HTTP_STATUS.INTERNAL_SERVER_ERROR,
+          "Invalid order subtotal."
+        );
+      }
 
+      for (const item of resolvedItems) {
         const stockUpdate = await Product.updateOne(
           {
-            _id: product._id,
+            _id: item.product._id,
             isActive: true,
+            approvalStatus: "approved",
             stock: { $gte: item.quantity },
           },
-          {
-            $inc: { stock: -item.quantity },
-          },
+          { $inc: { stock: -item.quantity } },
           { session }
         );
 
         if (stockUpdate.modifiedCount !== 1) {
           throw new ApiError(
             HTTP_STATUS.CONFLICT,
-            `Stock changed for ${product.name}. Please try again.`
+            `Stock changed for ${item.product.name}. Please try again.`
           );
         }
       }
+
+      const deliveryFee = Number(shippingQuote.deliveryFee);
 
       const orderData = {
         orderNumber: generateOrderNumber(),
         user: userId || null,
         guestAccessTokenHash,
+        idempotencyScope: scope,
+        idempotencyKey,
+        idempotencyRequestHash: requestHash,
+        guestAccessTokenEncrypted,
         customer: {
           fullName: customer.fullName.trim(),
           email: normalizeEmail(customer.email),
@@ -659,9 +621,9 @@ const createOrder = async ({
         },
         items: orderItems,
         subtotal,
-        deliveryFee: shippingQuote.deliveryFee,
+        deliveryFee,
         shipping: shippingQuote,
-        total: subtotal + shippingQuote.deliveryFee,
+        total: subtotal + deliveryFee,
         deliveryMethod,
         paymentMethod: "cod",
         paymentStatus: "pending",
@@ -675,13 +637,49 @@ const createOrder = async ({
         ],
       };
 
-      const [order] = await Order.create(
-        [orderData],
-        { session }
-      );
+      const [order] = await Order.create([orderData], { session });
+
+      const orderItemDocuments = resolvedItems.map((item, index) => ({
+        orderId: order._id,
+        vendorId: item.vendor._id,
+        productId: item.product._id,
+        sku: item.product.sku,
+        quantity: item.quantity,
+        unitPrice: Number(item.product.price),
+        discount: 0,
+        commissionRate: item.vendor.commissionRate,
+        status: "placed",
+        history: [
+          {
+            previousStatus: null,
+            status: "placed",
+            changedBy: null,
+            reason: "Order successfully placed.",
+            changedAt: order.createdAt || new Date(),
+          },
+        ],
+        sourceLineKey: `${order._id.toString()}:${index}`,
+      }));
+
+      await OrderItem.insertMany(orderItemDocuments, {
+        session,
+        ordered: true,
+      });
 
       createdOrder = order;
     });
+  } catch (error) {
+    if (isIdempotencyDuplicateError(error)) {
+      const replay = await resolveIdempotentReplay({
+        scope,
+        key: idempotencyKey,
+        requestHash,
+      });
+
+      if (replay) return replay;
+    }
+
+    throw error;
   } finally {
     await session.endSession();
   }
@@ -689,14 +687,14 @@ const createOrder = async ({
   return {
     order: sanitizeOrder(createdOrder),
     guestAccessToken,
+    replayed: false,
   };
 };
 
-const getCustomerOrders = async (userId) => {
-  return Order.find({ user: userId })
+const getCustomerOrders = async (userId) =>
+  Order.find({ user: userId })
     .sort({ createdAt: -1 })
     .lean();
-};
 
 const getCustomerOrderById = async (orderId, userId) => {
   validateOrderId(orderId);
@@ -707,19 +705,13 @@ const getCustomerOrderById = async (orderId, userId) => {
   }).lean();
 
   if (!order) {
-    throw new ApiError(
-      HTTP_STATUS.NOT_FOUND,
-      "Order not found."
-    );
+    throw new ApiError(HTTP_STATUS.NOT_FOUND, "Order not found.");
   }
 
   return order;
 };
 
-const getGuestOrderConfirmation = async (
-  orderId,
-  accessToken
-) => {
+const getGuestOrderConfirmation = async (orderId, accessToken) => {
   validateOrderId(orderId);
 
   if (
@@ -750,9 +742,9 @@ const getGuestOrderConfirmation = async (
   }
 
   delete order.guestAccessTokenHash;
-
   return order;
 };
+
 
 const cancelOrder = async (orderId, userId, reason) => {
   validateOrderId(orderId);
@@ -787,20 +779,53 @@ const cancelOrder = async (orderId, userId, reason) => {
         );
       }
 
-      if (
-        !["placed", "confirmed", "processing"].includes(
-          order.status
-        )
-      ) {
+      const cancellableStatuses = [
+        "placed",
+        "confirmed",
+        "processing",
+      ];
+
+      if (!cancellableStatuses.includes(order.status)) {
         throw new ApiError(
           HTTP_STATUS.BAD_REQUEST,
           "This order is no longer eligible for cancellation."
         );
       }
 
-      for (const item of order.items) {
+      const previousStatus = order.status;
+      const cancellationTimestamp = new Date();
+
+      if (!Array.isArray(order.items) || order.items.length === 0) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          "Order contains no valid inventory records."
+        );
+      }
+
+      // Validate all order lines before changing inventory.
+      const inventoryLines = order.items.map((item) => {
+        const productId = item.product?.productId;
+        const quantity = Number(item.quantity);
+
+        if (
+          !productId ||
+          !mongoose.isValidObjectId(productId) ||
+          !Number.isSafeInteger(quantity) ||
+          quantity <= 0
+        ) {
+          throw new ApiError(
+            HTTP_STATUS.CONFLICT,
+            "Order contains invalid product inventory data."
+          );
+        }
+
+        return { productId, quantity };
+      });
+
+      // Restore inventory inside the same transaction.
+      for (const item of inventoryLines) {
         const stockUpdate = await Product.updateOne(
-          { _id: item.product.productId },
+          { _id: item.productId },
           { $inc: { stock: item.quantity } },
           { session }
         );
@@ -813,18 +838,50 @@ const cancelOrder = async (orderId, userId, reason) => {
         }
       }
 
-      order.status = "cancelled";
-      order.cancellationReason = normalizedReason;
-
-      order.statusHistory.push({
+      // Synchronize every vendor OrderItem and its history.
+      await synchronizeOrderItemStatus({
+        order,
         status: "cancelled",
-        timestamp: new Date(),
-        note: normalizedReason,
+        changedBy: userId,
+        reason: normalizedReason,
+        session,
       });
 
-      await order.save({ session });
+      // Update the parent order without validating legacy required fields.
+      cancelledOrder = await Order.findOneAndUpdate(
+        {
+          _id: orderId,
+          user: userId,
+          status: { $in: cancellableStatuses },
+        },
+        {
+          $set: {
+            status: "cancelled",
+            cancellationReason: normalizedReason,
+          },
+          $push: {
+            statusHistory: {
+              status: "cancelled",
+              previousStatus,
+              timestamp: cancellationTimestamp,
+              note: normalizedReason,
+            },
+          },
+        },
+        {
+          new: true,
+          session,
+          runValidators: false,
+          setDefaultsOnInsert: false,
+        }
+      );
 
-      cancelledOrder = order;
+      if (!cancelledOrder) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          "Order status changed during cancellation. Please refresh and try again."
+        );
+      }
     });
   } finally {
     await session.endSession();

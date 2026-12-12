@@ -2,6 +2,13 @@
 import mongoose from "mongoose";
 import bcrypt from "bcryptjs";
 
+const USER_ROLES = Object.freeze([
+  "customer",
+  "admin",
+  "super_admin",
+  "vendor",
+]);
+
 const userSchema = new mongoose.Schema(
   {
     fullName: {
@@ -11,7 +18,6 @@ const userSchema = new mongoose.Schema(
       minlength: 3,
       maxlength: 80,
     },
-
     email: {
       type: String,
       required: [true, "Email address is required."],
@@ -20,41 +26,43 @@ const userSchema = new mongoose.Schema(
       trim: true,
       index: true,
     },
-
     phone: {
       type: String,
       required: [true, "Phone number is required."],
       trim: true,
     },
-
     password: {
       type: String,
       required: true,
       minlength: 8,
       select: false,
     },
-
     role: {
       type: String,
-      enum: ["customer", "admin"],
+      enum: USER_ROLES,
       default: "customer",
+      required: true,
     },
-
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Vendor",
+      default: null,
+      required: function () {
+        return this.role === "vendor";
+      },
+    },
     isActive: {
       type: Boolean,
       default: true,
     },
-
     emailVerified: {
       type: Boolean,
       default: true,
     },
-
     emailVerificationTokenHash: {
       type: String,
       select: false,
     },
-
     emailVerificationExpiresAt: {
       type: Date,
       select: false,
@@ -63,6 +71,15 @@ const userSchema = new mongoose.Schema(
   {
     timestamps: true,
     versionKey: false,
+  }
+);
+
+userSchema.index(
+  { vendorId: 1 },
+  {
+    partialFilterExpression: {
+      vendorId: { $type: "objectId" },
+    },
   }
 );
 
@@ -87,4 +104,5 @@ userSchema.methods.comparePassword = async function (
 
 const User = mongoose.model("User", userSchema);
 
+export { USER_ROLES };
 export default User;

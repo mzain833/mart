@@ -109,6 +109,48 @@ const deleteProductImages = async (images = []) => {
   return { deleted, failed };
 };
 
+// Best-effort cleanup for images that are no longer referenced by a product
+// or its staged revision. Database writes must not fail because Cloudinary
+// cleanup failed.
+const deleteRemovedImages = async (before, after) => {
+  const removedPublicIds = [...before].filter(
+    (publicId) => !after.has(publicId)
+  );
+
+  if (removedPublicIds.length === 0) {
+    return { removed: 0, deleted: 0, failed: 0 };
+  }
+
+  try {
+    const result = await deleteProductImages(
+      removedPublicIds.map((publicId) => ({ publicId }))
+    );
+
+    if (result.failed > 0) {
+      console.error("Cloudinary image cleanup incomplete:", {
+        removed: removedPublicIds.length,
+        failed: result.failed,
+      });
+    }
+
+    return {
+      removed: removedPublicIds.length,
+      ...result,
+    };
+  } catch (error) {
+    console.error(
+      "Cloudinary image cleanup failed:",
+      error?.message
+    );
+
+    return {
+      removed: removedPublicIds.length,
+      deleted: 0,
+      failed: removedPublicIds.length,
+    };
+  }
+};
+
 const uploadProductImages = async (files = []) => {
   if (!Array.isArray(files) || files.length === 0) {
     throw new ApiError(
@@ -147,6 +189,7 @@ const uploadProductImages = async (files = []) => {
 const imageService = {
   uploadProductImages,
   deleteProductImages,
+  deleteRemovedImages,
 };
 
 export default imageService;

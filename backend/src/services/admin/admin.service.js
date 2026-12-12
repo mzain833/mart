@@ -69,6 +69,7 @@ const normalizeAdminProductQuery = (query = {}) => {
     "search",
     "category",
     "status",
+    "approvalStatus",
     "stockStatus",
     "sort",
     "page",
@@ -122,6 +123,16 @@ const normalizeAdminProductQuery = (query = {}) => {
     throwBadRequest("Invalid stock status filter.");
   }
 
+  const approvalStatus = query.approvalStatus ?? "all";
+
+  if (
+    !["all", "pending", "approved", "rejected"].includes(
+      approvalStatus
+    )
+  ) {
+    throwBadRequest("Invalid approval status filter.");
+  }
+
   const sort = query.sort ?? "newest";
 
   if (
@@ -145,6 +156,7 @@ const normalizeAdminProductQuery = (query = {}) => {
     search,
     category,
     status,
+    approvalStatus,
     stockStatus,
     sort,
     page,
@@ -273,6 +285,7 @@ const getAdminProducts = async (query = {}) => {
     search,
     category,
     status,
+    approvalStatus,
     stockStatus,
     sort,
     page,
@@ -287,6 +300,10 @@ const getAdminProducts = async (query = {}) => {
 
   if (status === "inactive") {
     filter.isActive = false;
+  }
+
+  if (approvalStatus !== "all") {
+    filter.approvalStatus = approvalStatus;
   }
 
   if (search) {

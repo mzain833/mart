@@ -35,7 +35,7 @@ const authenticate = async (req, res, next) => {
     }
 
     const user = await User.findById(payload.sub).select(
-      "_id fullName email phone role isActive createdAt updatedAt"
+      "_id fullName email phone role vendorId isActive createdAt updatedAt"
     );
 
     if (!user || !user.isActive) {

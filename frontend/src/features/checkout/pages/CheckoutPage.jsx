@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+
+
+
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ShoppingBag } from "lucide-react";
 
@@ -17,6 +20,7 @@ import "../checkout.css";
 
 const CHECKOUT_FORM_ID = "nexamart-checkout-form";
 const GUEST_ORDER_TOKEN_PREFIX = "nexamart-guest-order:";
+const PENDING_CHECKOUT_KEY = "nexamart-pending-checkout";
 
 const INITIAL_FORM_VALUES = {
   fullName: "",
@@ -37,9 +41,7 @@ const validateForm = (values) => {
     errors.fullName = "Please enter your full name.";
   }
 
-  if (
-    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())
-  ) {
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email.trim())) {
     errors.email = "Please enter a valid email address.";
   }
 
@@ -72,6 +74,75 @@ const validateForm = (values) => {
 
 const getOrderId = (order) => order?._id || order?.id;
 
+const generateIdempotencyKey = () => {
+  if (globalThis.crypto?.randomUUID) {
+    return globalThis.crypto.randomUUID();
+  }
+
+  throw new Error(
+    "Secure checkout is unavailable in this browser. Please use an updated browser."
+  );
+};
+
+const getCheckoutRequestKey = (payload, fallbackRef) => {
+  const fingerprint = JSON.stringify(payload);
+
+  try {
+    const storedValue = sessionStorage.getItem(PENDING_CHECKOUT_KEY);
+
+    if (storedValue) {
+      const pending = JSON.parse(storedValue);
+
+      if (
+        pending.fingerprint === fingerprint &&
+        typeof pending.key === "string"
+      ) {
+        fallbackRef.current = pending;
+        return pending.key;
+      }
+    }
+
+    const pending = {
+      fingerprint,
+      key: generateIdempotencyKey(),
+    };
+
+    sessionStorage.setItem(
+      PENDING_CHECKOUT_KEY,
+      JSON.stringify(pending)
+    );
+
+    fallbackRef.current = pending;
+
+    return pending.key;
+  } catch {
+    const pending = fallbackRef.current;
+
+    if (pending?.fingerprint === fingerprint) {
+      return pending.key;
+    }
+
+    const nextPending = {
+      fingerprint,
+      key: generateIdempotencyKey(),
+    };
+
+    fallbackRef.current = nextPending;
+
+    return nextPending.key;
+  }
+};
+
+const clearPendingCheckout = (fallbackRef) => {
+  fallbackRef.current = null;
+
+  try {
+    sessionStorage.removeItem(PENDING_CHECKOUT_KEY);
+  } catch {
+    // Storage may be unavailable.
+  }
+};
+
 const CheckoutPage = () => {
   const navigate = useNavigate();
 
@@ -79,6 +150,9 @@ const CheckoutPage = () => {
   const clearCart = useShopStore((state) => state.clearCart);
 
   const { currentUser } = useAccount();
+
+  const pendingCheckoutRef = useRef(null);
+  const submittingRef = useRef(false);
 
   const [formValues, setFormValues] = useState(() => ({
     ...INITIAL_FORM_VALUES,
@@ -203,7 +277,7 @@ const CheckoutPage = () => {
   const handleSubmit = async (event) => {
     event.preventDefault();
 
-    if (submitting) return;
+    if (submittingRef.current) return;
 
     if (!cartItems.length) {
       setSubmitError("Your cart is empty.");
@@ -225,33 +299,53 @@ const CheckoutPage = () => {
       return;
     }
 
+    const customer = {
+      fullName: formValues.fullName.trim(),
+      email: formValues.email.trim(),
+      phone: formValues.phone.trim(),
+      addressLine1: formValues.addressLine1.trim(),
+      addressLine2: formValues.addressLine2.trim(),
+      city: formValues.city.trim(),
+      province: formValues.province.trim(),
+      area: formValues.area.trim(),
+      postalCode: formValues.postalCode.trim(),
+    };
+
+    const payloadFingerprint = {
+      customer,
+      items: cartItems.map(({ product, quantity }) => ({
+        sku: product.sku || product.id,
+        quantity,
+      })),
+      deliveryMethod,
+      paymentMethod,
+    };
+
     setErrors({});
     setSubmitError("");
+
+    submittingRef.current = true;
     setSubmitting(true);
 
     try {
+      const idempotencyKey = getCheckoutRequestKey(
+        payloadFingerprint,
+        pendingCheckoutRef
+      );
+
       const result = await orderService.createOrder({
-        customer: {
-          fullName: formValues.fullName.trim(),
-          email: formValues.email.trim(),
-          phone: formValues.phone.trim(),
-          addressLine1: formValues.addressLine1.trim(),
-          addressLine2: formValues.addressLine2.trim(),
-          city: formValues.city.trim(),
-          province: formValues.province.trim(),
-          area: formValues.area.trim(),
-          postalCode: formValues.postalCode.trim(),
-        },
+        customer,
         items: cartItems,
         deliveryMethod,
         paymentMethod,
+        idempotencyKey,
       });
 
       const orderId = getOrderId(result.order);
 
       if (!orderId) {
         throw new Error(
-          "Order was created, but its confirmation ID is missing."
+          "Order confirmation ID is missing. Please retry safely."
         );
       }
 
@@ -262,11 +356,12 @@ const CheckoutPage = () => {
             result.guestAccessToken
           );
         } catch {
-          // Order creation remains successful if browser storage is unavailable.
+          // Keep checkout successful; token recovery may require backend support.
         }
       }
 
       clearCart();
+      clearPendingCheckout(pendingCheckoutRef);
 
       navigate(`/order-confirmation/${orderId}`, {
         replace: true,
@@ -278,6 +373,7 @@ const CheckoutPage = () => {
           "Unable to place your order. Please try again."
       );
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

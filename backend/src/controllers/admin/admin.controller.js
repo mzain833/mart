@@ -1,5 +1,6 @@
 
 import adminService from "../../services/admin/admin.service.js";
+import adminProductApprovalService from "../../services/admin/admin-product-approval.service.js";
 import ApiResponse from "../../utils/ApiResponse.js";
 import { HTTP_STATUS } from "../../constants/index.js";
 
@@ -85,12 +86,37 @@ const deactivateProduct = async (req, res, next) => {
   }
 };
 
+const updateProductApproval = async (req, res, next) => {
+  try {
+    const product =
+      await adminProductApprovalService.updateProductApproval({
+        productId: req.params.id,
+        status: req.body.status,
+        reason: req.body.reason,
+        reviewedBy: req.user._id,
+      });
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        { product },
+        req.body.status === "approved"
+          ? "Product approved successfully."
+          : "Product rejected successfully."
+      )
+    );
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const adminController = {
   getDashboardStats,
   getAdminProducts,
   getAdminProductById,
   activateProduct,
   deactivateProduct,
+  updateProductApproval,
 };
 
 export default adminController;

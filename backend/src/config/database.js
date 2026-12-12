@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 const DATABASE_OPTIONS = Object.freeze({
@@ -6,23 +5,66 @@ const DATABASE_OPTIONS = Object.freeze({
   connectTimeoutMS: 10_000,
 });
 
-const connectDatabase = async () => {
-  const databaseUri = process.env.MONGODB_URI;
+let connectionPromise = null;
+
+const getDatabaseUri = () => {
+  const databaseUri = process.env.MONGODB_URI?.trim();
 
   if (!databaseUri) {
     throw new Error("MONGODB_URI is not configured.");
   }
 
-  const connection = await mongoose.connect(
+  let parsedUri;
+
+  try {
+    parsedUri = new URL(databaseUri);
+  } catch {
+    throw new Error("MONGODB_URI must be a valid MongoDB connection URI.");
+  }
+
+  if (
+    !["mongodb:", "mongodb+srv:"].includes(parsedUri.protocol) ||
+    !parsedUri.hostname
+  ) {
+    throw new Error(
+      "MONGODB_URI must use mongodb:// or mongodb+srv://."
+    );
+  }
+
+  return databaseUri;
+};
+
+const connectDatabase = async () => {
+  if (mongoose.connection.readyState === 1) {
+    return mongoose;
+  }
+
+  if (mongoose.connection.readyState === 2) {
+    return mongoose.connection.asPromise();
+  }
+
+  if (connectionPromise) {
+    return connectionPromise;
+  }
+
+  const databaseUri = getDatabaseUri();
+
+  connectionPromise = mongoose.connect(
     databaseUri,
     DATABASE_OPTIONS
   );
 
-  console.log(
-    `MongoDB connected: ${connection.connection.host}`
-  );
+  try {
+    const connection = await connectionPromise;
 
-  return connection;
+    console.log(
+      `MongoDB connected: ${connection.connection.host}`
+    );
+
+    return connection;
+  } finally {
+    connectionPromise = null;
+  }
 };
 
 export default connectDatabase;

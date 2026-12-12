@@ -11,13 +11,20 @@ const createOrder = async (req, res, next) => {
       deliveryMethod: req.body.deliveryMethod,
       paymentMethod: req.body.paymentMethod,
       userId: req.user?._id || null,
+      idempotencyKey: req.get("Idempotency-Key"),
     });
 
-    return res.status(HTTP_STATUS.CREATED).json(
+    const statusCode = result.replayed
+      ? HTTP_STATUS.OK
+      : HTTP_STATUS.CREATED;
+
+    return res.status(statusCode).json(
       new ApiResponse(
-        HTTP_STATUS.CREATED,
+        statusCode,
         result,
-        "Order placed successfully."
+        result.replayed
+          ? "Original order returned successfully."
+          : "Order placed successfully."
       )
     );
   } catch (error) {

@@ -1,3 +1,4 @@
+
 import apiClient from "../../../lib/apiClient.js";
 
 const getResponseData = (response) => response.data?.data;
@@ -9,14 +10,20 @@ const getMyOrders = async () => {
 };
 
 const getMyOrderById = async (orderId) => {
-  const response = await apiClient.get(`/orders/${orderId}`);
+  const response = await apiClient.get(
+    `/orders/my-orders/${encodeURIComponent(orderId)}`
+  );
 
   return getResponseData(response)?.order ?? null;
 };
 
 const getGuestOrderConfirmation = async (orderId, accessToken) => {
+  if (!accessToken) {
+    throw new Error("Guest order access token is required.");
+  }
+
   const response = await apiClient.post(
-    `/orders/guest/${orderId}/confirmation`,
+    `/orders/guest/${encodeURIComponent(orderId)}/confirmation`,
     { accessToken }
   );
 
@@ -28,7 +35,19 @@ const createOrder = async ({
   items,
   deliveryMethod = "standard",
   paymentMethod = "cod",
+  idempotencyKey,
 }) => {
+  if (
+    typeof idempotencyKey !== "string" ||
+    !/^[0-9a-f-]{36}$/i.test(idempotencyKey)
+  ) {
+    throw new Error("A valid checkout request key is required.");
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    throw new Error("At least one order item is required.");
+  }
+
   const payload = {
     customer,
     items: items.map(({ product, quantity }) => ({
@@ -39,7 +58,11 @@ const createOrder = async ({
     paymentMethod,
   };
 
-  const response = await apiClient.post("/orders", payload);
+  const response = await apiClient.post("/orders", payload, {
+    headers: {
+      "Idempotency-Key": idempotencyKey,
+    },
+  });
 
   const result = getResponseData(response);
 
@@ -52,12 +75,13 @@ const createOrder = async ({
 
 const cancelOrder = async (orderId, reason) => {
   const response = await apiClient.patch(
-    `/orders/${orderId}/cancel`,
+    `/orders/my-orders/${encodeURIComponent(orderId)}/cancel`,
     { reason }
   );
 
   return getResponseData(response)?.order ?? null;
 };
+
 const getShippingQuote = async (address, { signal } = {}) => {
   const response = await apiClient.post(
     "/shipping/quote",
@@ -71,7 +95,6 @@ const getShippingQuote = async (address, { signal } = {}) => {
 
   return getResponseData(response)?.quote ?? null;
 };
-
 
 const orderService = {
   createOrder,

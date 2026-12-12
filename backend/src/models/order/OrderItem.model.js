@@ -1,0 +1,173 @@
+
+import mongoose from "mongoose";
+
+const ORDER_ITEM_STATUSES = Object.freeze([
+  "placed",
+  "confirmed",
+  "processing",
+  "shipped",
+  "delivered",
+  "cancelled",
+]);
+
+const orderItemHistorySchema = new mongoose.Schema(
+  {
+    previousStatus: {
+      type: String,
+      enum: [...ORDER_ITEM_STATUSES, null],
+      default: null,
+    },
+    status: {
+      type: String,
+      enum: ORDER_ITEM_STATUSES,
+      required: true,
+    },
+    changedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    reason: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: "",
+    },
+    changedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+  },
+  {
+    _id: false,
+  }
+);
+
+const orderItemSchema = new mongoose.Schema(
+  {
+    orderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Order",
+      required: true,
+      immutable: true,
+    },
+    vendorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Vendor",
+      required: true,
+      immutable: true,
+    },
+    productId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Product",
+      required: true,
+      immutable: true,
+    },
+    sku: {
+      type: String,
+      required: true,
+      trim: true,
+      uppercase: true,
+      maxlength: 40,
+      immutable: true,
+    },
+    quantity: {
+      type: Number,
+      required: true,
+      min: 1,
+      validate: {
+        validator: Number.isSafeInteger,
+        message: "Quantity must be a safe integer.",
+      },
+    },
+    unitPrice: {
+      type: Number,
+      required: true,
+      min: 0,
+      validate: {
+        validator: Number.isFinite,
+        message: "Unit price must be a finite number.",
+      },
+      immutable: true,
+    },
+    discount: {
+      type: Number,
+      min: 0,
+      validate: {
+        validator: Number.isFinite,
+        message: "Discount must be a finite number.",
+      },
+      immutable: true,
+    },
+    commissionRate: {
+      type: mongoose.Schema.Types.Decimal128,
+      required: true,
+      validate: {
+        validator: (value) => {
+          if (!value) return false;
+
+          const rate = Number(value.toString());
+
+          return (
+            Number.isFinite(rate) &&
+            rate >= 0 &&
+            rate <= 1
+          );
+        },
+        message: "Commission rate must be between 0 and 1.",
+      },
+      immutable: true,
+    },
+    status: {
+      type: String,
+      enum: ORDER_ITEM_STATUSES,
+      default: "placed",
+      required: true,
+      index: true,
+    },
+    history: {
+      type: [orderItemHistorySchema],
+      default: [],
+    },
+    sourceLineKey: {
+      type: String,
+      required: true,
+      trim: true,
+      maxlength: 100,
+      immutable: true,
+    },
+    deliveredAt: {
+      type: Date,
+      default: null,
+    },
+  },
+  {
+    timestamps: true,
+    versionKey: false,
+    strict: "throw",
+  }
+);
+
+orderItemSchema.index({ orderId: 1 });
+
+orderItemSchema.index({
+  vendorId: 1,
+  status: 1,
+});
+
+orderItemSchema.index(
+  {
+    orderId: 1,
+    sourceLineKey: 1,
+  },
+  {
+    unique: true,
+    name: "unique_order_source_line",
+  }
+);
+
+const OrderItem = mongoose.model("OrderItem", orderItemSchema);
+
+export { ORDER_ITEM_STATUSES };
+export default OrderItem;

@@ -2,8 +2,11 @@ import mongoose from "mongoose";
 
 import Product from "../../models/product/Product.model.js";
 import Category from "../../models/category/Category.model.js";
+import Vendor from "../../models/vendor/Vendor.Model.js";
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
+import features from "../../config/features.js";
+import legacyVendorService from "../vendor/legacy-vendor.service.js";
 import imageService from "./image.service.js";
 
 const DEFAULT_PAGE = 1;
@@ -56,7 +59,9 @@ const parseBoolean = (value, field) => {
 
 const handleDatabaseError = (error) => {
   if (error?.code === 11000) {
-    const duplicateField = Object.keys(error.keyPattern || {})[0];
+    const duplicateField = Object.keys(error.keyPattern || {}).find(
+      (field) => field !== "vendorId"
+    );
 
     const messages = {
       sku: "A product with this SKU already exists.",
@@ -119,6 +124,46 @@ const resolveCategory = async ({ categoryId, category }) => {
   }
 
   return {};
+};
+
+const getApprovedVendorIds = () =>
+  Vendor.distinct("_id", { status: "approved" });
+
+// Public catalog visibility is a single server-side rule shared by list,
+// detail and category facets. Product approval is always enforced. The
+// feature flag controls strict post-migration mode, where every visible
+// product must belong to an approved vendor. Before the migration, legacy
+// products without a vendor stay visible while vendor-owned products still
+// require an approved vendor.
+const applyPublicVisibility = async (filter) => {
+  const approvedVendorIds = await getApprovedVendorIds();
+
+  const approvalCondition = features.vendorPublicVisibility
+    ? { approvalStatus: "approved" }
+    : {
+        $or: [
+          { approvalStatus: "approved" },
+          { approvalStatus: { $exists: false } },
+        ],
+      };
+
+  const vendorCondition = features.vendorPublicVisibility
+    ? { vendorId: { $in: approvedVendorIds } }
+    : {
+        $or: [
+          { vendorId: null },
+          { vendorId: { $exists: false } },
+          { vendorId: { $in: approvedVendorIds } },
+        ],
+      };
+
+  filter.$and = [
+    ...(filter.$and || []),
+    approvalCondition,
+    vendorCondition,
+  ];
+
+  return filter;
 };
 
 const normalizeProductQuery = (query = {}) => {
@@ -302,10 +347,13 @@ const getProducts = async (query) => {
     }
   }
 
+  await applyPublicVisibility(filter);
+
   const skip = (page - 1) * limit;
 
   const [products, total] = await Promise.all([
     Product.find(filter)
+      .select("-pendingRevision")
       .sort(SORT_OPTIONS[sort])
       .skip(skip)
       .limit(limit)
@@ -328,10 +376,14 @@ const getProducts = async (query) => {
 };
 
 const getProductBySlug = async (slug) => {
-  const product = await Product.findOne({
+  const filter = await applyPublicVisibility({
     slug,
     isActive: true,
-  }).lean();
+  });
+
+  const product = await Product.findOne(filter)
+    .select("-pendingRevision")
+    .lean();
 
   if (!product) {
     throw new ApiError(
@@ -343,17 +395,34 @@ const getProductBySlug = async (slug) => {
   return product;
 };
 
-const getCategories = async () =>
-  Product.distinct("category", { isActive: true });
+const getCategories = async () => {
+  const filter = await applyPublicVisibility({ isActive: true });
+
+  return Product.distinct("category", filter);
+};
 
 const createProduct = async (values) => {
   try {
     const categoryValues = await resolveCategory(values);
 
-    return await Product.create({
+    const productValues = {
       ...values,
       ...categoryValues,
-    });
+    };
+
+    // Admin-created products belong to the legacy vendor until vendor
+    // self-service creation lands. The resolver is a no-op when no legacy
+    // vendor is configured, so existing deployments keep working.
+    if (!productValues.vendorId && features.vendorDefaultAssignment) {
+      const legacyVendor = await legacyVendorService.getLegacyVendor();
+
+      if (legacyVendor) {
+        productValues.vendorId = legacyVendor._id;
+        productValues.approvalStatus = "approved";
+      }
+    }
+
+    return await Product.create(productValues);
   } catch (error) {
     handleDatabaseError(error);
   }
@@ -465,4 +534,5 @@ const productService = {
   deleteProduct,
 };
 
+export { handleDatabaseError, resolveCategory };
 export default productService;

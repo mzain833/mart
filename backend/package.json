@@ -8,7 +8,12 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "test": "node --test",
-    "admin:promote": "node src/scripts/promote-admin.js"
+    "test:unit": "node --test \"tests/unit/*.test.js\"",
+    "test:integration": "node --test \"tests/integration/*.test.js\"",
+    "admin:promote": "node src/scripts/promote-admin.js",
+    "legacy:backfill-vendor": "node src/scripts/backfill-legacy-vendor.js",
+    "legacy:backfill-order-items": "node src/scripts/backfill-legacy-order-items.js",
+    "legacy:verify": "node src/scripts/verify-legacy-migration.js"
   },
   "keywords": [],
   "type": "module",
