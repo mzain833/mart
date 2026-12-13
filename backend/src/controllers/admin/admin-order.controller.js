@@ -20,14 +20,14 @@ const getAdminOrders = async (req, res, next) => {
 
 const getAdminOrderById = async (req, res, next) => {
   try {
-    const order = await adminOrderService.getAdminOrderById(
+    const result = await adminOrderService.getAdminOrderById(
       req.params.orderId
     );
 
     return res.status(HTTP_STATUS.OK).json(
       new ApiResponse(
         HTTP_STATUS.OK,
-        { order },
+        result,
         "Order details retrieved successfully."
       )
     );
@@ -77,11 +77,35 @@ const cancelAdminOrder = async (req, res, next) => {
   }
 };
 
+const updateAdminOrderItemStatus = async (req, res, next) => {
+  try {
+    const result =
+      await adminOrderService.updateAdminOrderItemStatus({
+        orderId: req.params.orderId,
+        itemId: req.params.itemId,
+        status: req.body.status,
+        reason: req.body.reason,
+        adminId: req.user._id,
+      });
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        result,
+        "Order item status updated successfully."
+      )
+    );
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const adminOrderController = {
   getAdminOrders,
   getAdminOrderById,
   updateAdminOrderStatus,
   cancelAdminOrder,
+  updateAdminOrderItemStatus,
 };
 
 export default adminOrderController;

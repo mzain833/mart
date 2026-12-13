@@ -1,14 +1,7 @@
 
 import mongoose from "mongoose";
 
-const ORDER_STATUSES = [
-  "placed",
-  "confirmed",
-  "processing",
-  "shipped",
-  "delivered",
-  "cancelled",
-];
+import { ORDER_STATUSES } from "../../utils/orderStatus.js";
 
 const orderItemSchema = new mongoose.Schema(
   {
@@ -168,6 +161,14 @@ const orderSchema = new mongoose.Schema(
       default: "",
       trim: true,
       maxlength: 500,
+    },
+    // Total value of order lines that were cancelled by a vendor or admin.
+    // The parent subtotal/total are reduced by the same amount, keeping the
+    // original order value auditable.
+    cancelledItemsTotal: {
+      type: Number,
+      default: 0,
+      min: 0,
     },
   },
   {

@@ -39,6 +39,40 @@ const vendorStatusHistorySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const vendorCommissionHistorySchema = new mongoose.Schema(
+  {
+    previousRate: {
+      type: Number,
+      min: 0,
+      max: 1,
+      required: true,
+    },
+    rate: {
+      type: Number,
+      min: 0,
+      max: 1,
+      required: true,
+    },
+    changedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+    reason: {
+      type: String,
+      trim: true,
+      maxlength: 1000,
+      default: "",
+    },
+    changedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+  },
+  { _id: false }
+);
+
 const vendorSchema = new mongoose.Schema(
   {
     businessName: {
@@ -93,6 +127,11 @@ const vendorSchema = new mongoose.Schema(
 
     statusHistory: {
       type: [vendorStatusHistorySchema],
+      default: [],
+    },
+
+    commissionHistory: {
+      type: [vendorCommissionHistorySchema],
       default: [],
     },
   },

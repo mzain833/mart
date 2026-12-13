@@ -31,6 +31,7 @@ const ACTIVE_ORDER_STATUSES = [
   "confirmed",
   "processing",
   "shipped",
+  "partially_delivered",
 ];
 
 const throwBadRequest = (message) => {

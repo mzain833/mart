@@ -15,6 +15,7 @@ import {
   updateAdminOrderStatusSchema,
   cancelAdminOrderSchema,
 } from "../../validators/order/admin-order.validator.js";
+import { updateOrderItemStatusSchema } from "../../validators/order/order-item.validator.js";
 
 const router = Router();
 
@@ -52,6 +53,12 @@ router.patch(
   "/orders/:orderId/cancel",
   validate(cancelAdminOrderSchema),
   adminOrderController.cancelAdminOrder
+);
+
+router.patch(
+  "/orders/:orderId/items/:itemId/status",
+  validate(updateOrderItemStatusSchema),
+  adminOrderController.updateAdminOrderItemStatus
 );
 // Customer management
 router.get(

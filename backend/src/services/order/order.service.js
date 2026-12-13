@@ -18,6 +18,12 @@ import shippingService from "../shipping/shipping.service.js";
 
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
+import { CANCELLABLE_ORDER_ITEM_STATUSES } from "../../utils/orderStatus.js";
+import {
+  applyOrderItemStatus,
+  assertOrderItemsComplete,
+  recalculateParentOrder,
+} from "./order-fulfillment.service.js";
 
 const MAX_ORDER_QUANTITY = 100;
 const GUEST_TOKEN_BYTES = 32;
@@ -391,46 +397,6 @@ const resolveApprovedVendors = async (resolvedItems, session) => {
   }
 };
 
-const synchronizeOrderItemStatus = async ({
-  order,
-  status,
-  changedBy = null,
-  reason,
-  session,
-}) => {
-  const orderItems = await OrderItem.find({
-    orderId: order._id,
-  }).session(session);
-
-  if (orderItems.length !== order.items.length) {
-    throw new ApiError(
-      HTTP_STATUS.CONFLICT,
-      "Order item records are incomplete. Status update was not applied."
-    );
-  }
-
-  const changedAt = new Date();
-
-  for (const orderItem of orderItems) {
-    const previousStatus = orderItem.status;
-
-    orderItem.status = status;
-    orderItem.history.push({
-      previousStatus,
-      status,
-      changedBy,
-      reason,
-      changedAt,
-    });
-
-    if (status === "delivered") {
-      orderItem.deliveredAt = changedAt;
-    }
-
-    await orderItem.save({ session });
-  }
-};
-
 const createOrder = async ({
   customer,
   items,
@@ -792,96 +758,57 @@ const cancelOrder = async (orderId, userId, reason) => {
         );
       }
 
-      const previousStatus = order.status;
-      const cancellationTimestamp = new Date();
+      const orderItems = await OrderItem.find({
+        orderId: order._id,
+      }).session(session);
 
-      if (!Array.isArray(order.items) || order.items.length === 0) {
+      assertOrderItemsComplete(order, orderItems);
+
+      const activeItems = orderItems.filter(
+        (orderItem) => orderItem.status !== "cancelled"
+      );
+
+      if (activeItems.length === 0) {
         throw new ApiError(
-          HTTP_STATUS.CONFLICT,
-          "Order contains no valid inventory records."
+          HTTP_STATUS.BAD_REQUEST,
+          "This order is no longer eligible for cancellation."
         );
       }
 
-      // Validate all order lines before changing inventory.
-      const inventoryLines = order.items.map((item) => {
-        const productId = item.product?.productId;
-        const quantity = Number(item.quantity);
-
-        if (
-          !productId ||
-          !mongoose.isValidObjectId(productId) ||
-          !Number.isSafeInteger(quantity) ||
-          quantity <= 0
-        ) {
-          throw new ApiError(
-            HTTP_STATUS.CONFLICT,
-            "Order contains invalid product inventory data."
-          );
-        }
-
-        return { productId, quantity };
-      });
-
-      // Restore inventory inside the same transaction.
-      for (const item of inventoryLines) {
-        const stockUpdate = await Product.updateOne(
-          { _id: item.productId },
-          { $inc: { stock: item.quantity } },
-          { session }
+      // Whole-order cancellation must be atomic: every remaining item has to
+      // be in a cancellable state. Individually shipped items can no longer
+      // be recalled, so the request is rejected without partial changes.
+      if (
+        activeItems.some(
+          (orderItem) =>
+            !CANCELLABLE_ORDER_ITEM_STATUSES.includes(
+              orderItem.status
+            )
+        )
+      ) {
+        throw new ApiError(
+          HTTP_STATUS.BAD_REQUEST,
+          "This order contains items that can no longer be cancelled."
         );
-
-        if (stockUpdate.matchedCount !== 1) {
-          throw new ApiError(
-            HTTP_STATUS.CONFLICT,
-            "Unable to restore product inventory."
-          );
-        }
       }
 
-      // Synchronize every vendor OrderItem and its history.
-      await synchronizeOrderItemStatus({
-        order,
-        status: "cancelled",
+      for (const orderItem of activeItems) {
+        await applyOrderItemStatus({
+          orderId: order._id,
+          orderItem,
+          nextStatus: "cancelled",
+          changedBy: userId,
+          reason: normalizedReason,
+          session,
+        });
+      }
+
+      cancelledOrder = await recalculateParentOrder({
+        orderId: order._id,
         changedBy: userId,
         reason: normalizedReason,
         session,
       });
-
-      // Update the parent order without validating legacy required fields.
-      cancelledOrder = await Order.findOneAndUpdate(
-        {
-          _id: orderId,
-          user: userId,
-          status: { $in: cancellableStatuses },
-        },
-        {
-          $set: {
-            status: "cancelled",
-            cancellationReason: normalizedReason,
-          },
-          $push: {
-            statusHistory: {
-              status: "cancelled",
-              previousStatus,
-              timestamp: cancellationTimestamp,
-              note: normalizedReason,
-            },
-          },
-        },
-        {
-          new: true,
-          session,
-          runValidators: false,
-          setDefaultsOnInsert: false,
-        }
-      );
-
-      if (!cancelledOrder) {
-        throw new ApiError(
-          HTTP_STATUS.CONFLICT,
-          "Order status changed during cancellation. Please refresh and try again."
-        );
-      }
     });
   } finally {
     await session.endSession();

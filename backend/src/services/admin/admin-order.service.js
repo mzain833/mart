@@ -2,23 +2,24 @@ import mongoose from "mongoose";
 
 import Order from "../../models/order/Order.model.js";
 import OrderItem from "../../models/order/OrderItem.model.js";
-import Product from "../../models/product/Product.model.js";
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
+import {
+  CANCELLABLE_ORDER_ITEM_STATUSES,
+  ORDER_STATUSES,
+} from "../../utils/orderStatus.js";
+import {
+  applyOrderItemStatus,
+  assertOrderItemsComplete,
+  recalculateParentOrder,
+  serializeOrderItem,
+  summarizeOrderItems,
+} from "../order/order-fulfillment.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
 const MAX_LIMIT = 100;
 const MAX_SEARCH_LENGTH = 100;
-
-const ORDER_STATUSES = Object.freeze([
-  "placed",
-  "confirmed",
-  "processing",
-  "shipped",
-  "delivered",
-  "cancelled",
-]);
 
 const PAYMENT_STATUSES = Object.freeze([
   "pending",
@@ -279,101 +280,22 @@ const getAdminOrders = async (query = {}) => {
 const getAdminOrderById = async (orderId) => {
   validateOrderId(orderId);
 
-  const order = await Order.findById(orderId).lean();
+  const [order, orderItems] = await Promise.all([
+    Order.findById(orderId).lean(),
+    OrderItem.find({ orderId }).sort({ createdAt: 1, _id: 1 }).lean(),
+  ]);
 
   if (!order) {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, "Order not found.");
   }
 
-  return order;
-};
-
-/**
- * Synchronizes every historical/current OrderItem with its parent Order.
- * sourceLineKey convention: `${order._id}:${itemIndex}`
- */
-const synchronizeOrderItems = async ({
-  order,
-  status,
-  expectedPreviousStatus,
-  changedBy,
-  reason,
-  changedAt,
-  session,
-}) => {
-  const orderItems = await OrderItem.find({
-    orderId: order._id,
-  }).session(session);
-
-  if (orderItems.length !== order.items.length) {
-    throw new ApiError(
-      HTTP_STATUS.CONFLICT,
-      "Order items are inconsistent. Status update was aborted."
-    );
-  }
-
-  const orderItemsBySourceKey = new Map();
-
-  for (const orderItem of orderItems) {
-    if (orderItemsBySourceKey.has(orderItem.sourceLineKey)) {
-      throw new ApiError(
-        HTTP_STATUS.CONFLICT,
-        "Duplicate order item source keys detected."
-      );
-    }
-
-    orderItemsBySourceKey.set(
-      orderItem.sourceLineKey,
-      orderItem
-    );
-  }
-
-  for (const [index, parentItem] of order.items.entries()) {
-    const sourceLineKey = `${order._id}:${index}`;
-    const orderItem = orderItemsBySourceKey.get(sourceLineKey);
-
-    if (!orderItem) {
-      throw new ApiError(
-        HTTP_STATUS.CONFLICT,
-        `Order item ${sourceLineKey} is missing.`
-      );
-    }
-
-    if (orderItem.status !== expectedPreviousStatus) {
-      throw new ApiError(
-        HTTP_STATUS.CONFLICT,
-        `Order item ${sourceLineKey} has an unexpected status.`
-      );
-    }
-
-    if (
-      String(orderItem.productId) !==
-        String(parentItem.product.productId) ||
-      orderItem.sku !== parentItem.product.sku ||
-      orderItem.quantity !== parentItem.quantity
-    ) {
-      throw new ApiError(
-        HTTP_STATUS.CONFLICT,
-        `Order item ${sourceLineKey} does not match its parent order line.`
-      );
-    }
-
-    orderItem.status = status;
-
-    orderItem.history.push({
-      previousStatus: expectedPreviousStatus,
-      status,
-      changedBy,
-      reason,
-      changedAt,
-    });
-
-    if (status === "delivered") {
-      orderItem.deliveredAt = changedAt;
-    }
-
-    await orderItem.save({ session });
-  }
+  return {
+    order,
+    items: orderItems.map((orderItem) =>
+      serializeOrderItem(orderItem)
+    ),
+    itemSummary: summarizeOrderItems(orderItems),
+  };
 };
 
 const updateAdminOrderStatus = async (
@@ -384,7 +306,11 @@ const updateAdminOrderStatus = async (
 ) => {
   validateOrderId(orderId);
 
-  if (!ORDER_STATUSES.includes(status) || status === "cancelled") {
+  if (
+    !ORDER_STATUSES.includes(status) ||
+    status === "cancelled" ||
+    status === "partially_delivered"
+  ) {
     throwBadRequest("Invalid order status.");
   }
 
@@ -424,33 +350,46 @@ const updateAdminOrderStatus = async (
         );
       }
 
-      const changedAt = new Date();
+      const orderItems = await OrderItem.find({
+        orderId: order._id,
+      }).session(session);
+
+      assertOrderItemsComplete(order, orderItems);
+
+      // The parent status is the minimum active item stage, so only items
+      // sitting at that stage move forward. Items already ahead keep their
+      // fulfilled state.
+      const itemsToAdvance = orderItems.filter(
+        (orderItem) => orderItem.status === previousStatus
+      );
+
+      if (itemsToAdvance.length === 0) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          "Order items are inconsistent. Status update was aborted."
+        );
+      }
+
       const reason =
         normalizedNote || `Order status updated to ${status}.`;
 
-      order.status = status;
+      for (const orderItem of itemsToAdvance) {
+        await applyOrderItemStatus({
+          orderId: order._id,
+          orderItem,
+          nextStatus: status,
+          changedBy: adminId,
+          reason,
+          session,
+        });
+      }
 
-      order.statusHistory.push({
-        status,
-        previousStatus,
-        changedBy: adminId,
-        timestamp: changedAt,
-        note: reason,
-      });
-
-      await order.save({ session });
-
-      await synchronizeOrderItems({
-        order,
-        status,
-        expectedPreviousStatus: previousStatus,
+      updatedOrder = await recalculateParentOrder({
+        orderId: order._id,
         changedBy: adminId,
         reason,
-        changedAt,
         session,
       });
-
-      updatedOrder = order;
     });
   } finally {
     await session.endSession();
@@ -492,56 +431,61 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
         );
       }
 
-      const previousStatus = order.status;
-
-      if (!CANCELLABLE_STATUSES.includes(previousStatus)) {
+      if (!CANCELLABLE_STATUSES.includes(order.status)) {
         throw new ApiError(
           HTTP_STATUS.CONFLICT,
           "This order is no longer eligible for cancellation."
         );
       }
 
-      for (const item of order.items) {
-        const stockUpdate = await Product.updateOne(
-          { _id: item.product.productId },
-          { $inc: { stock: item.quantity } },
-          { session }
-        );
+      const orderItems = await OrderItem.find({
+        orderId: order._id,
+      }).session(session);
 
-        if (stockUpdate.matchedCount !== 1) {
-          throw new ApiError(
-            HTTP_STATUS.CONFLICT,
-            `Unable to restore inventory for ${item.product.name}.`
-          );
-        }
+      assertOrderItemsComplete(order, orderItems);
+
+      const activeItems = orderItems.filter(
+        (orderItem) => orderItem.status !== "cancelled"
+      );
+
+      if (activeItems.length === 0) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          "This order is no longer eligible for cancellation."
+        );
       }
 
-      const changedAt = new Date();
+      if (
+        activeItems.some(
+          (orderItem) =>
+            !CANCELLABLE_ORDER_ITEM_STATUSES.includes(
+              orderItem.status
+            )
+        )
+      ) {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          "This order contains items that can no longer be cancelled."
+        );
+      }
 
-      order.status = "cancelled";
-      order.cancellationReason = normalizedReason;
+      for (const orderItem of activeItems) {
+        await applyOrderItemStatus({
+          orderId: order._id,
+          orderItem,
+          nextStatus: "cancelled",
+          changedBy: adminId,
+          reason: normalizedReason,
+          session,
+        });
+      }
 
-      order.statusHistory.push({
-        status: "cancelled",
-        previousStatus,
-        changedBy: adminId,
-        timestamp: changedAt,
-        note: normalizedReason,
-      });
-
-      await order.save({ session });
-
-      await synchronizeOrderItems({
-        order,
-        status: "cancelled",
-        expectedPreviousStatus: previousStatus,
+      cancelledOrder = await recalculateParentOrder({
+        orderId: order._id,
         changedBy: adminId,
         reason: normalizedReason,
-        changedAt,
         session,
       });
-
-      cancelledOrder = order;
     });
   } finally {
     await session.endSession();
@@ -550,11 +494,125 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
   return cancelledOrder.toObject();
 };
 
+const updateAdminOrderItemStatus = async ({
+  orderId,
+  itemId,
+  status,
+  reason = "",
+  adminId,
+}) => {
+  validateOrderId(orderId);
+
+  if (!mongoose.isValidObjectId(itemId)) {
+    throwBadRequest("Invalid order item ID.");
+  }
+
+  if (!mongoose.isValidObjectId(adminId)) {
+    throwBadRequest("Invalid admin identity.");
+  }
+
+  if (
+    ![
+      "confirmed",
+      "processing",
+      "shipped",
+      "delivered",
+      "cancelled",
+    ].includes(status)
+  ) {
+    throwBadRequest("Invalid order item status.");
+  }
+
+  const normalizedReason = String(reason || "").trim();
+
+  if (
+    status === "cancelled" &&
+    (normalizedReason.length < 5 ||
+      normalizedReason.length > 500)
+  ) {
+    throwBadRequest(
+      "Cancellation reason must contain 5 to 500 characters."
+    );
+  }
+
+  if (normalizedReason.length > 500) {
+    throwBadRequest("Status note cannot exceed 500 characters.");
+  }
+
+  const session = await mongoose.startSession();
+
+  let result;
+
+  try {
+    await session.withTransaction(async () => {
+      const order = await Order.findById(orderId).session(session);
+
+      if (!order) {
+        throw new ApiError(
+          HTTP_STATUS.NOT_FOUND,
+          "Order not found."
+        );
+      }
+
+      const orderItem = await OrderItem.findOne({
+        _id: itemId,
+        orderId: order._id,
+      }).session(session);
+
+      if (!orderItem) {
+        throw new ApiError(
+          HTTP_STATUS.NOT_FOUND,
+          "Order item not found."
+        );
+      }
+
+      await applyOrderItemStatus({
+        orderId: order._id,
+        orderItem,
+        nextStatus: status,
+        changedBy: adminId,
+        reason:
+          normalizedReason ||
+          `Order item status updated to ${status}.`,
+        session,
+      });
+
+      const updatedOrder = await recalculateParentOrder({
+        orderId: order._id,
+        changedBy: adminId,
+        reason:
+          normalizedReason ||
+          `Order item status updated to ${status}.`,
+        session,
+      });
+
+      const updatedItems = await OrderItem.find({
+        orderId: order._id,
+      })
+        .sort({ createdAt: 1, _id: 1 })
+        .session(session);
+
+      result = {
+        order: updatedOrder.toObject(),
+        items: updatedItems.map((updatedItem) =>
+          serializeOrderItem(updatedItem)
+        ),
+        itemSummary: summarizeOrderItems(updatedItems),
+      };
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return result;
+};
+
 const adminOrderService = {
   getAdminOrders,
   getAdminOrderById,
   updateAdminOrderStatus,
   cancelAdminOrder,
+  updateAdminOrderItemStatus,
 };
 
 export default adminOrderService;

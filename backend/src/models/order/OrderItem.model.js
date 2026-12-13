@@ -1,14 +1,7 @@
 
 import mongoose from "mongoose";
 
-const ORDER_ITEM_STATUSES = Object.freeze([
-  "placed",
-  "confirmed",
-  "processing",
-  "shipped",
-  "delivered",
-  "cancelled",
-]);
+import { ORDER_ITEM_STATUSES } from "../../utils/orderStatus.js";
 
 const orderItemHistorySchema = new mongoose.Schema(
   {
@@ -141,6 +134,10 @@ const orderItemSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    cancelledAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -154,6 +151,16 @@ orderItemSchema.index({ orderId: 1 });
 orderItemSchema.index({
   vendorId: 1,
   status: 1,
+});
+
+orderItemSchema.index({
+  vendorId: 1,
+  orderId: 1,
+});
+
+orderItemSchema.index({
+  vendorId: 1,
+  createdAt: -1,
 });
 
 orderItemSchema.index(

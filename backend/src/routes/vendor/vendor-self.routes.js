@@ -8,6 +8,8 @@ import uploadProductImages from "../../middleware/upload.middleware.js";
 
 import vendorProfileController from "../../controllers/vendor/vendor-profile.controller.js";
 import vendorProductController from "../../controllers/vendor/vendor-product.controller.js";
+import vendorOrderController from "../../controllers/vendor/vendor-order.controller.js";
+import vendorStatsController from "../../controllers/vendor/vendor-stats.controller.js";
 import {
   updateVendorProfileSchema,
 } from "../../validators/vendor/vendor-profile.validator.js";
@@ -15,6 +17,7 @@ import {
   createVendorProductSchema,
   updateVendorProductSchema,
 } from "../../validators/vendor/vendor-product.validator.js";
+import { updateOrderItemStatusSchema } from "../../validators/order/order-item.validator.js";
 
 const router = Router();
 
@@ -62,5 +65,22 @@ router.delete(
   "/products/:id",
   vendorProductController.deleteVendorProduct
 );
+
+// Vendor orders (API04)
+router.get("/orders", vendorOrderController.getVendorOrders);
+
+router.get(
+  "/orders/:orderId",
+  vendorOrderController.getVendorOrderById
+);
+
+router.patch(
+  "/orders/:orderId/items/:itemId/status",
+  validate(updateOrderItemStatusSchema),
+  vendorOrderController.updateVendorOrderItemStatus
+);
+
+// Vendor stats (API06)
+router.get("/stats", vendorStatsController.getVendorStats);
 
 export default router;
