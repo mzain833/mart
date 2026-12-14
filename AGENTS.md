@@ -170,11 +170,12 @@ route -> auth/authorization middleware -> validate(schema) -> controller -> serv
 - Controllers handle `req`/`res`, call a service, and return `ApiResponse`.
   Business logic and database access belong in services, not controllers.
 - Existing mount points: `/api/v1/products`, `/api/v1/orders`, `/api/v1/auth`,
-  `/api/v1/admin`, `/api/v1/admin/vendors`, `/api/v1/categories`,
-  `/api/v1/admin/categories`, `/api/v1/admin/shipping-zones`,
-  `/api/v1/shipping`, `/api/v1/vendors` (legacy vendor-application path, also
-  available as `/api/v1/vendor-applications`), `/api/v1/vendor` (vendor
-  self-service, enabled by `FEATURE_VENDOR_SELF_SERVICE`).
+  `/api/v1/admin`, `/api/v1/admin/vendors`, `/api/v1/admin/payouts`,
+  `/api/v1/categories`, `/api/v1/admin/categories`,
+  `/api/v1/admin/shipping-zones`, `/api/v1/shipping`, `/api/v1/vendors`
+  (legacy vendor-application path, also available as
+  `/api/v1/vendor-applications`), `/api/v1/vendor` (vendor self-service,
+  enabled by `FEATURE_VENDOR_SELF_SERVICE`).
 
 **HTTP methods and status codes**
 
@@ -226,6 +227,10 @@ route -> auth/authorization middleware -> validate(schema) -> controller -> serv
 - Mutating requests require CSRF. The client first calls
   `GET /api/v1/auth/csrf-token`, then sends `X-CSRF-Token` on non-safe methods.
   `GET`/`HEAD`/`OPTIONS` are exempt.
+- Login is rate limited to 5 failed attempts per minute per IP + identity with a
+  20 failed-attempts-per-minute per-IP cap. Buckets are stored in MongoDB so the
+  limit is shared across instances; do not replace the store with a per-process
+  memory store.
 - Protected routes use `authenticate`; optional identity uses
   `optionalAuthenticate` (used by order creation for guests).
 - Roles are `customer`, `admin`, `super_admin`, and `vendor`.
@@ -322,6 +327,7 @@ npm run admin:promote   # node src/scripts/promote-admin.js (requires ADMIN_EMAI
 npm run legacy:backfill-vendor       # assign legacy vendor / approve old products
 npm run legacy:backfill-order-items  # create OrderItem records for old orders
 npm run legacy:verify                # reconcile migration counts and totals
+npm run ledger:reconcile             # read-only vendor ledger/payout reconciliation
 ```
 
 Notes:
@@ -329,6 +335,8 @@ Notes:
 - `npm test` discovers `tests/**/*.test.js`. Unit tests run without a database.
   Integration tests require `INTEGRATION_TEST_MONGODB_URI` and a MongoDB
   replica set.
+- `npm run ledger:reconcile` never repairs data; it prints a JSON report and
+  exits non-zero when ledger, refund, or payout drift is found.
 - There is no backend build or lint script.
 - Seed and verification helpers that are **not** wired to npm scripts are run
   directly, for example:
@@ -356,7 +364,7 @@ Notes:
   `CSRF_SECRET` (at least 64 bytes and different from `JWT_SECRET`),
   `CLIENT_URL` (must be HTTPS in production).
 - Backend optional/feature-specific variables: `PORT` (default `5000`),
-  `NODE_ENV`, `JWT_EXPIRES_IN` (default `7d`),
+  `NODE_ENV`, `JWT_EXPIRES_IN` (default `7d`), `LOG_LEVEL` (default `info`),
   `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`,
   `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_APP_PASSWORD`,
   `SMTP_FROM_NAME`, `ADMIN_EMAIL`, `INTEGRATION_TEST_MONGODB_URI`.
@@ -365,6 +373,9 @@ Notes:
   `false`; require an approved product from an approved vendor in public
   catalog reads), `FEATURE_VENDOR_DEFAULT_ASSIGNMENT` (default `true`; assign
   admin-created products to the legacy vendor), `FEATURE_VENDOR_SELF_SERVICE`
-  (default `false`; reserved for the `/api/v1/vendor/*` namespace).
+  (default `false`; reserved for the `/api/v1/vendor/*` namespace),
+  `VENDOR_RETURN_WINDOW_DAYS` (default `7`, 0–365; days before delivered
+  earnings become payable), `VENDOR_NOTIFICATIONS_ENABLED` (default `true`;
+  set `false` to disable vendor emails).
 - Frontend uses `VITE_API_URL` (optional; defaults to
   `http://localhost:5000/api/v1`).

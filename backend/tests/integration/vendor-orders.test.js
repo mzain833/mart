@@ -16,6 +16,8 @@ import Product from "../../src/models/product/Product.model.js";
 import ShippingZone from "../../src/models/shipping/ShippingZone.model.js";
 import Order from "../../src/models/order/Order.model.js";
 import OrderItem from "../../src/models/order/OrderItem.model.js";
+import VendorLedger from "../../src/models/vendor/VendorLedger.model.js";
+import VendorPayout from "../../src/models/vendor/VendorPayout.model.js";
 import orderService from "../../src/services/order/order.service.js";
 
 // The self-service namespace is read once when the app is first imported.
@@ -383,6 +385,18 @@ after(async () => {
 
       await Order.deleteMany({
         _id: { $in: createdOrderIds },
+      });
+    }
+
+    if (createdVendorIds.length > 0) {
+      // Delivered items accrue ledger entries, so remove the settlement rows
+      // created by this file before deleting its vendors.
+      await VendorLedger.deleteMany({
+        vendorId: { $in: createdVendorIds },
+      });
+
+      await VendorPayout.deleteMany({
+        vendorId: { $in: createdVendorIds },
       });
     }
 

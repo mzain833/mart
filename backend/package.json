@@ -13,7 +13,8 @@
     "admin:promote": "node src/scripts/promote-admin.js",
     "legacy:backfill-vendor": "node src/scripts/backfill-legacy-vendor.js",
     "legacy:backfill-order-items": "node src/scripts/backfill-legacy-order-items.js",
-    "legacy:verify": "node src/scripts/verify-legacy-migration.js"
+    "legacy:verify": "node src/scripts/verify-legacy-migration.js",
+    "ledger:reconcile": "node src/scripts/reconcile-vendor-ledger.js"
   },
   "keywords": [],
   "type": "module",

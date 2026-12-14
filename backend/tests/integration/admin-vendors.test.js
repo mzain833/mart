@@ -14,6 +14,7 @@ import User from "../../src/models/user/User.model.js";
 import Vendor from "../../src/models/vendor/Vendor.Model.js";
 import VendorLedger from "../../src/models/vendor/VendorLedger.model.js";
 import VendorPayout from "../../src/models/vendor/VendorPayout.model.js";
+import AuditEvent from "../../src/models/audit/AuditEvent.model.js";
 import Product from "../../src/models/product/Product.model.js";
 import ShippingZone from "../../src/models/shipping/ShippingZone.model.js";
 import Order from "../../src/models/order/Order.model.js";
@@ -262,8 +263,15 @@ after(async () => {
     await Promise.all(
       createdShippingZoneIds.map((id) => ShippingZone.deleteOne({ _id: id }))
     );
-    await VendorLedger.deleteMany({});
-    await VendorPayout.deleteMany({});
+    await VendorLedger.deleteMany({
+      vendorId: { $in: createdVendorIds },
+    });
+    await VendorPayout.deleteMany({
+      vendorId: { $in: createdVendorIds },
+    });
+    await AuditEvent.deleteMany({
+      actorId: { $in: createdUserIds },
+    });
   } finally {
     await mongoose.disconnect();
     if (server) {
