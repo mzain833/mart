@@ -16,6 +16,7 @@ import vendorRoutes from "./routes/vendor/vendor.routes.js";
 import vendorSelfRoutes from "./routes/vendor/vendor-self.routes.js";
 import adminVendorRoutes from "./routes/vendor/admin-vendor.routes.js";
 import noSqlInjectionProtection from "./middleware/security/no-sql-injection.middleware.js";
+import requestContext from "./middleware/request-context.middleware.js";
 
 import {
   initializeCsrfSession,
@@ -55,6 +56,7 @@ app.use(
 app.use(express.json({ limit: "10kb" }));
 app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
+app.use(requestContext);
 app.use(noSqlInjectionProtection);
 
 // Global API rate limiting

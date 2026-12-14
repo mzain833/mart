@@ -8,6 +8,7 @@ import validate from "../../middleware/validate.middleware.js";
 import adminController from "../../controllers/admin/admin.controller.js";
 import adminOrderController from "../../controllers/admin/admin-order.controller.js";
 import adminCustomerController from "../../controllers/admin/admin-customer.controller.js";
+import adminVendorsController from "../../controllers/admin/admin-vendors.controller.js";
 import {
   updateProductApprovalSchema,
 } from "../../validators/product/product.validator.js";
@@ -74,6 +75,14 @@ router.get(
 router.patch(
   "/customers/:customerId/status",
   adminCustomerController.updateCustomerStatus
+);
+
+// All payouts across vendors (Admin)
+router.get(
+  "/payouts",
+  authenticate,
+  authorizeAdmin,
+  adminVendorsController.getAdminPayouts
 );
 
 export default router;

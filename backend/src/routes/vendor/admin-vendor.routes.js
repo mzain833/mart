@@ -2,12 +2,15 @@
 import { Router } from "express";
 
 import authenticate from "../../middleware/auth/auth.middleware.js";
+import authorizeAdmin from "../../middleware/admin.middleware.js";
 import authorizeSuperAdmin from "../../middleware/superAdmin.middleware.js";
 import validate from "../../middleware/validate.middleware.js";
 
 import vendorLifecycleController from "../../controllers/vendor/vendor-lifecycle.controller.js";
 import vendorCommissionController from "../../controllers/vendor/vendor-commission.controller.js";
+import adminVendorsController from "../../controllers/admin/admin-vendors.controller.js";
 import updateVendorCommissionSchema from "../../validators/vendor/vendor-commission.validator.js";
+import recordVendorPayoutSchema from "../../validators/vendor/vendor-payout.validator.js";
 
 const router = Router();
 
@@ -24,6 +27,39 @@ router.patch(
   authorizeSuperAdmin,
   validate(updateVendorCommissionSchema),
   vendorCommissionController.updateVendorCommission
+);
+
+// Admin vendor list (read-only)
+router.get(
+  "/",
+  authenticate,
+  authorizeAdmin,
+  adminVendorsController.getAdminVendors
+);
+
+// Admin vendor detail + balance
+router.get(
+  "/:id",
+  authenticate,
+  authorizeAdmin,
+  adminVendorsController.getAdminVendorById
+);
+
+// Admin vendor ledger
+router.get(
+  "/:id/ledger",
+  authenticate,
+  authorizeAdmin,
+  adminVendorsController.getAdminVendorLedger
+);
+
+// Record a payout (Super-Admin only, idempotent)
+router.post(
+  "/:id/payouts",
+  authenticate,
+  authorizeSuperAdmin,
+  validate(recordVendorPayoutSchema),
+  adminVendorsController.recordAdminVendorPayout
 );
 
 export default router;

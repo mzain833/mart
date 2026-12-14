@@ -37,6 +37,50 @@ const orderItemHistorySchema = new mongoose.Schema(
   }
 );
 
+const orderItemRefundSchema = new mongoose.Schema(
+  {
+    amount: {
+      type: Number,
+      required: true,
+      validate: {
+        validator: (value) =>
+          Number.isFinite(value) && value > 0,
+        message: "Refund amount must be a positive number.",
+      },
+      immutable: true,
+    },
+    reason: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 5,
+      maxlength: 500,
+      immutable: true,
+    },
+    refundedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+      immutable: true,
+    },
+    refundedAt: {
+      type: Date,
+      default: Date.now,
+      immutable: true,
+    },
+    ledgerEntryId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "VendorLedger",
+      default: null,
+      immutable: true,
+    },
+  },
+  {
+    _id: false,
+    strict: "throw",
+  }
+);
+
 const orderItemSchema = new mongoose.Schema(
   {
     orderId: {
@@ -137,6 +181,22 @@ const orderItemSchema = new mongoose.Schema(
     cancelledAt: {
       type: Date,
       default: null,
+    },
+    // Refund bookkeeping. Successful refunds also append a negative ledger
+    // entry, except for items that never accrued earnings (cancelled before
+    // delivery).
+    refundedAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+      validate: {
+        validator: Number.isFinite,
+        message: "Refunded amount must be a finite number.",
+      },
+    },
+    refunds: {
+      type: [orderItemRefundSchema],
+      default: [],
     },
   },
   {

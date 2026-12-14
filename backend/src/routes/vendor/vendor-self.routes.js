@@ -10,6 +10,8 @@ import vendorProfileController from "../../controllers/vendor/vendor-profile.con
 import vendorProductController from "../../controllers/vendor/vendor-product.controller.js";
 import vendorOrderController from "../../controllers/vendor/vendor-order.controller.js";
 import vendorStatsController from "../../controllers/vendor/vendor-stats.controller.js";
+import vendorLedgerController from "../../controllers/vendor/vendor-ledger.controller.js";
+import vendorPayoutController from "../../controllers/vendor/vendor-payout.controller.js";
 import {
   updateVendorProfileSchema,
 } from "../../validators/vendor/vendor-profile.validator.js";
@@ -82,5 +84,11 @@ router.patch(
 
 // Vendor stats (API06)
 router.get("/stats", vendorStatsController.getVendorStats);
+
+// Vendor ledger (FR-6)
+router.get("/ledger", vendorLedgerController.getVendorLedger);
+
+// Vendor payouts (API-07)
+router.get("/payouts", vendorPayoutController.getVendorPayouts);
 
 export default router;

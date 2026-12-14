@@ -11,6 +11,7 @@ import {
   getOrderItemLineTotal,
   isValidOrderItemTransition,
 } from "../../utils/orderStatus.js";
+import vendorLedgerService from "../vendor/vendor-ledger.service.js";
 
 const roundMoney = (value) =>
   Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -236,6 +237,13 @@ const applyOrderItemStatus = async ({
 
   if (nextStatus === "cancelled") {
     await restoreOrderItemStock(updatedItem, session);
+  }
+
+  if (nextStatus === "delivered") {
+    await vendorLedgerService.accrueDeliveredItem({
+      orderItem: updatedItem,
+      session,
+    });
   }
 
   return updatedItem;

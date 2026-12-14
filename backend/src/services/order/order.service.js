@@ -15,6 +15,7 @@ import OrderItem from "../../models/order/OrderItem.model.js";
 import Product from "../../models/product/Product.model.js";
 import Vendor from "../../models/vendor/Vendor.Model.js";
 import shippingService from "../shipping/shipping.service.js";
+import vendorNotificationService from "../vendor/vendor-notification.service.js";
 
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
@@ -464,6 +465,7 @@ const createOrder = async ({
   const session = await mongoose.startSession();
 
   let createdOrder;
+  let createdVendorItems = [];
 
   try {
     await session.withTransaction(async () => {
@@ -633,6 +635,12 @@ const createOrder = async ({
       });
 
       createdOrder = order;
+      createdVendorItems = orderItemDocuments.map((document, index) => ({
+        vendorId: document.vendorId,
+        name: orderData.items[index]?.product?.name || document.sku,
+        sku: document.sku,
+        quantity: document.quantity,
+      }));
     });
   } catch (error) {
     if (isIdempotencyDuplicateError(error)) {
@@ -649,6 +657,13 @@ const createOrder = async ({
   } finally {
     await session.endSession();
   }
+
+  void vendorNotificationService
+    .notifyVendorNewOrder({
+      order: createdOrder,
+      orderItems: createdVendorItems,
+    })
+    .catch(() => {});
 
   return {
     order: sanitizeOrder(createdOrder),

@@ -5,6 +5,8 @@ import Vendor from "../../models/vendor/Vendor.Model.js";
 import User from "../../models/user/User.model.js";
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
+import auditService from "../../services/audit/audit.service.js";
+import vendorNotificationService from "./vendor-notification.service.js";
 
 const ALLOWED_TRANSITIONS = Object.freeze({
   pending: ["approved", "rejected"],
@@ -117,8 +119,10 @@ const transitionVendorStatus = async ({
 
   const session = await mongoose.startSession();
 
+  let transitionedVendor;
+
   try {
-    return await session.withTransaction(async () => {
+    transitionedVendor = await session.withTransaction(async () => {
       const vendor = await Vendor.findById(vendorId)
         .select("_id status ownerId")
         .session(session)
@@ -188,11 +192,32 @@ const transitionVendorStatus = async ({
         session,
       });
 
+      await auditService.recordAuditEvent({
+        actorId: changedBy,
+        action: `vendor.status.${targetStatus}`,
+        entityType: "Vendor",
+        entityId: vendor._id,
+        before: { status: previousStatus },
+        after: { status: targetStatus },
+        reason: normalizedReason,
+        session,
+      });
+
       return updatedVendor;
     });
   } finally {
     await session.endSession();
   }
+
+  void vendorNotificationService
+    .notifyVendorStatusChange({
+      vendorId,
+      status: targetStatus,
+      reason: normalizedReason,
+    })
+    .catch(() => {});
+
+  return transitionedVendor;
 };
 
 const vendorLifecycleService = {

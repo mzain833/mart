@@ -53,6 +53,24 @@ const validateEnv = () => {
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
     throw new Error("PORT must be a valid port between 1 and 65535.");
   }
+
+  const returnWindowDays = String(
+    process.env.VENDOR_RETURN_WINDOW_DAYS ?? ""
+  ).trim();
+
+  if (returnWindowDays !== "") {
+    const parsedWindow = Number(returnWindowDays);
+
+    if (
+      !Number.isInteger(parsedWindow) ||
+      parsedWindow < 0 ||
+      parsedWindow > 365
+    ) {
+      throw new Error(
+        "VENDOR_RETURN_WINDOW_DAYS must be a whole number between 0 and 365."
+      );
+    }
+  }
 };
 
 validateEnv();

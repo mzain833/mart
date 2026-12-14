@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Vendor from "../../models/vendor/Vendor.Model.js";
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
+import auditService from "../../services/audit/audit.service.js";
 
 const serializeVendor = (vendor) => ({
   ...vendor,
@@ -108,6 +109,20 @@ const updateVendorCommission = async ({
   )
     .select("-payoutAccount")
     .lean();
+
+  // Commission history is immutable on the vendor document; the audit record
+  // is appended separately and must not fail the rate change if it errors.
+  void auditService
+    .recordAuditEvent({
+      actorId: changedBy,
+      action: "vendor.commission.updated",
+      entityType: "Vendor",
+      entityId: vendorId,
+      before: { commissionRate: previousRate },
+      after: { commissionRate },
+      reason: normalizedReason,
+    })
+    .catch(() => {});
 
   return {
     vendor: serializeVendor(updatedVendor),
