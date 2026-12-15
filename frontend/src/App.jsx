@@ -48,6 +48,10 @@ const VendorDashboard = lazy(
   () => import("./features/vendor/pages/VendorDashboard")
 );
 
+const VendorProfilePage = lazy(
+  () => import("./features/vendor/pages/VendorProfilePage")
+);
+
 const VendorSectionPlaceholder = lazy(
   () => import("./features/vendor/pages/VendorSectionPlaceholder")
 );
@@ -209,7 +213,7 @@ function App() {
 
               <Route
                 path="/vendor/profile"
-                element={<VendorSectionPlaceholder section="profile" />}
+                element={<VendorProfilePage />}
               />
             </Route>
           </Route>
