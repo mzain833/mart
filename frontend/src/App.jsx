@@ -52,6 +52,14 @@ const VendorProfilePage = lazy(
   () => import("./features/vendor/pages/VendorProfilePage")
 );
 
+const VendorProducts = lazy(
+  () => import("./features/vendor/pages/VendorProducts")
+);
+
+const VendorProductForm = lazy(
+  () => import("./features/vendor/pages/VendorProductForm")
+);
+
 const VendorSectionPlaceholder = lazy(
   () => import("./features/vendor/pages/VendorSectionPlaceholder")
 );
@@ -191,9 +199,16 @@ function App() {
             <Route element={<VendorLayout />}>
               <Route path="/vendor" element={<VendorDashboard />} />
 
+              <Route path="/vendor/products" element={<VendorProducts />} />
+
               <Route
-                path="/vendor/products"
-                element={<VendorSectionPlaceholder section="products" />}
+                path="/vendor/products/new"
+                element={<VendorProductForm />}
+              />
+
+              <Route
+                path="/vendor/products/:id/edit"
+                element={<VendorProductForm />}
               />
 
               <Route

@@ -75,9 +75,14 @@ const vendorService = {
     return response.data.data.product;
   },
 
+  async getCategories({ signal } = {}) {
+    const response = await apiClient.get("/categories", { signal });
+    return response.data.data.categories;
+  },
+
   async uploadProductImages(files) {
     if (!Array.isArray(files) || files.length === 0) {
-      throw new Error("Kam az kam aik image select karein.");
+      throw new Error("Choose at least one image to upload.");
     }
 
     const formData = new FormData();
