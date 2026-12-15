@@ -1,0 +1,55 @@
+
+.nx-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--radius-full);
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.nx-status-badge--sm {
+  padding: 4px 9px;
+  font-size: 11px;
+}
+
+.nx-status-badge__dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.nx-status-badge__dot--half {
+  border: 1px solid currentColor;
+  background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+}
+
+.nx-status-badge--pending {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+}
+
+.nx-status-badge--success {
+  background: var(--status-success-bg);
+  color: var(--status-success-fg);
+}
+
+.nx-status-badge--danger {
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+.nx-status-badge--info {
+  background: var(--status-info-bg);
+  color: var(--status-info-fg);
+}
+
+.nx-status-badge--neutral {
+  background: var(--status-neutral-bg);
+  color: var(--status-neutral-fg);
+}

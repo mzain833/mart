@@ -18,6 +18,7 @@ const statusSteps = [
   { status: "confirmed", icon: ClipboardCheck },
   { status: "processing", icon: Package },
   { status: "shipped", icon: Truck },
+  { status: "partially_delivered", icon: CheckCircle2 },
   { status: "delivered", icon: CheckCircle2 },
 ];
 

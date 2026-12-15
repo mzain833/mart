@@ -1,0 +1,39 @@
+
+/* =========================================
+   Vendor workspace tokens (Slice 0)
+   Extends src/styles/tokens.css. Only vendor
+   specific easing, status and spacing tokens
+   live here; brand colours stay in tokens.css.
+   ========================================= */
+
+:root {
+  --ease-luxe: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 260ms;
+  --dur-slow: 480ms;
+
+  --color-accent-soft: #f6efe0;
+  --color-navy-soft: #eef1f7;
+
+  --status-pending-bg: #fdf3dc;
+  --status-pending-fg: #8a5a00;
+  --status-success-bg: #e6f6ec;
+  --status-success-fg: #166534;
+  --status-danger-bg: #fdecec;
+  --status-danger-fg: #b42318;
+  --status-info-bg: #e8f0ff;
+  --status-info-fg: #1d4ed8;
+  --status-neutral-bg: #eef0f4;
+  --status-neutral-fg: #475467;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+}

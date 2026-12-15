@@ -125,6 +125,28 @@ const accountService = {
       "Password reset is not available yet."
     );
   },
+
+  async refresh() {
+    try {
+      const response = await apiClient.get("/auth/me");
+
+      const user = getUser(response);
+
+      updateSnapshot({
+        currentUser: user,
+        isInitialized: true,
+      });
+
+      return user;
+    } catch {
+      updateSnapshot({
+        currentUser: null,
+        isInitialized: true,
+      });
+
+      return null;
+    }
+  },
 };
 
 export default accountService;

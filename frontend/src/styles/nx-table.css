@@ -1,0 +1,89 @@
+
+/* =========================================
+   Shared data table styling (Slice 0)
+   CSS-only: apply .nx-table inside .nx-table-wrap
+   ========================================= */
+
+.nx-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.nx-table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: separate;
+  border-spacing: 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+}
+
+.nx-table thead th {
+  height: 48px;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface-muted);
+  color: var(--color-text-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.nx-table tbody td {
+  min-height: 64px;
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid #f0ede6;
+  vertical-align: middle;
+}
+
+.nx-table tbody tr {
+  transition: background-color var(--dur-fast) ease;
+}
+
+.nx-table tbody tr:hover {
+  background: #fbfaf7;
+}
+
+.nx-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.nx-table .is-numeric,
+.nx-table th.is-numeric {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.nx-table .is-strong {
+  color: var(--color-text-primary);
+  font-weight: 600;
+}
+
+.nx-table__empty {
+  padding: var(--space-12) var(--space-6) !important;
+  text-align: center;
+}
+
+.nx-table__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@media (max-width: 540px) {
+  .nx-table thead th {
+    padding: 0 var(--space-3);
+  }
+
+  .nx-table tbody td {
+    padding: var(--space-3);
+  }
+}

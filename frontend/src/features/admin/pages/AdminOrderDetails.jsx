@@ -20,13 +20,16 @@ import {
   getOrderStatusLabel,
 } from "../../orders/utils/orderUtils";
 
+import { StatusBadge } from "../../../components/ui";
+
 import "./admin-order-details.css";
 
 const STATUS_TRANSITIONS = {
   placed: ["confirmed"],
   confirmed: ["processing"],
   processing: ["shipped"],
-  shipped: ["delivered"],
+  shipped: ["partially_delivered", "delivered"],
+  partially_delivered: ["delivered"],
   delivered: [],
   cancelled: [],
 };
@@ -288,11 +291,7 @@ const AdminOrderDetails = () => {
             <p>Placed on {formatDate(order.createdAt)}</p>
           </div>
 
-          <span
-            className={`admin-order-details__status admin-order-details__status--${order.status}`}
-          >
-            {getOrderStatusLabel(order.status)}
-          </span>
+          <StatusBadge status={order.status} />
         </section>
 
         {actionError && (

@@ -6,6 +6,7 @@ import {
   UserRound,
   Heart,
   ShoppingBag,
+  Store,
 } from "lucide-react";
 
 import useShopStore from "../store/useShopStore";
@@ -32,6 +33,21 @@ export default function Header() {
   const accountLabel = isAuthenticated
     ? currentUser?.fullName?.split(" ")[0] || "My Account"
     : "Sign In";
+
+  const vendorLink =
+    currentUser?.role === "vendor"
+      ? {
+          to: "/vendor",
+          fullLabel: "Vendor Dashboard",
+          shortLabel: "Vendor",
+        }
+      : !isAuthenticated || currentUser?.role === "customer"
+        ? {
+            to: "/vendor/apply",
+            fullLabel: "Become a Vendor",
+            shortLabel: "Sell",
+          }
+        : null;
 
   function handleSearch(event) {
     event.preventDefault();
@@ -87,6 +103,24 @@ export default function Header() {
         </form>
 
         <div className="header-actions">
+
+          {vendorLink && (
+            <Link
+              to={vendorLink.to}
+              className="header-action header-action--vendor"
+              aria-label={vendorLink.fullLabel}
+            >
+              <Store size={20} />
+
+              <span className="header-action__label--full">
+                {vendorLink.fullLabel}
+              </span>
+
+              <span className="header-action__label--short">
+                {vendorLink.shortLabel}
+              </span>
+            </Link>
+          )}
 
           <Link
             to={isAuthenticated ? "/account" : "/login"}

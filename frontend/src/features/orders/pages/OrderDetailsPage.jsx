@@ -21,8 +21,9 @@ import CancelOrderDialog from "../components/CancelOrderDialog";
 import {
   formatOrderPrice,
   formatOrderDate,
-  getOrderStatusLabel,
 } from "../utils/orderUtils";
+
+import { StatusBadge } from "../../../components/ui";
 
 import "../../account/account.css";
 
@@ -177,11 +178,7 @@ const OrderDetailsPage = () => {
                       <p>{formatOrderDate(order.createdAt)}</p>
                     </div>
 
-                    <span
-                      className={`order-status order-status-${order.status}`}
-                    >
-                      {getOrderStatusLabel(order.status)}
-                    </span>
+                    <StatusBadge status={order.status} size="md" />
                   </div>
 
                   <OrderStatusTimeline order={order} />

@@ -239,6 +239,25 @@
   color: var(--color-accent-hover);
 }
 
+.header-action--vendor {
+  min-height: 44px;
+  justify-content: center;
+  color: var(--color-accent-hover);
+}
+
+.header-action--vendor:hover {
+  color: var(--color-primary);
+}
+
+.header-action__label--short {
+  display: none;
+}
+
+.header-action__label--full,
+.header-action__label--short {
+  white-space: nowrap;
+}
+
 /* =========================================
    NAVIGATION
 ========================================= */
@@ -477,6 +496,14 @@
 
   .header-actions {
     gap: 17px;
+  }
+
+  .header-action__label--full {
+    display: none;
+  }
+
+  .header-action__label--short {
+    display: inline;
   }
 
   .navigation-inner {

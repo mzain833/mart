@@ -21,7 +21,7 @@ const ProtectedAdminRoute = () => {
     return <Navigate to="/login" replace />;
   }
 
-  if (currentUser?.role !== "admin") {
+  if (currentUser?.role !== "admin" && currentUser?.role !== "super_admin") {
     return <Navigate to="/" replace />;
   }
 

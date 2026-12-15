@@ -1,0 +1,43 @@
+
+.nx-skeleton {
+  display: block;
+  width: 100%;
+  min-height: 14px;
+}
+
+.nx-skeleton--text {
+  height: 14px;
+}
+
+.nx-skeleton--title {
+  height: 26px;
+  width: 55%;
+}
+
+.nx-skeleton--avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+}
+
+.nx-skeleton--circle {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+}
+
+.nx-skeleton--rect {
+  height: 64px;
+}
+
+.nx-skeleton--stat {
+  height: 142px;
+  border-radius: var(--radius-xl);
+}
+
+.nx-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+}

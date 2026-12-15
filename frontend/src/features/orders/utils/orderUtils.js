@@ -18,6 +18,7 @@ export const getOrderStatusLabel = (status) => {
     processing: "Processing",
     shipped: "Shipped",
     delivered: "Delivered",
+    partially_delivered: "Partially Delivered",
     cancelled: "Cancelled",
   };
 

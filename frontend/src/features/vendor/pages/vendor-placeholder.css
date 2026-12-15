@@ -1,0 +1,79 @@
+
+/* =========================================
+   Vendor section placeholder (Slice 2)
+   Temporary scaffolding for sections that
+   arrive in later slices.
+   ========================================= */
+
+.vendor-placeholder {
+  display: flex;
+  gap: var(--space-5);
+  padding: var(--space-8);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-2xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.vendor-placeholder__icon {
+  display: grid;
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #efe3cb;
+  border-radius: 14px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.vendor-placeholder__body {
+  max-width: 560px;
+}
+
+.vendor-placeholder__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid #f3dfae;
+  border-radius: var(--radius-full);
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+  font-size: 10.5px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.vendor-placeholder h2 {
+  margin: var(--space-3) 0 0;
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.vendor-placeholder p {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+
+.vendor-placeholder__note {
+  color: var(--color-text-muted) !important;
+  font-size: 12.5px !important;
+}
+
+.vendor-placeholder .nx-btn {
+  margin-top: var(--space-5);
+}
+
+@media (max-width: 540px) {
+  .vendor-placeholder {
+    flex-direction: column;
+    padding: var(--space-6);
+  }
+}

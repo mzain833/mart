@@ -26,6 +26,7 @@ const useAccount = () => {
     logout: accountService.logout,
     updateProfile: accountService.updateProfile,
     requestPasswordReset: accountService.requestPasswordReset,
+    refresh: accountService.refresh,
   };
 };
 

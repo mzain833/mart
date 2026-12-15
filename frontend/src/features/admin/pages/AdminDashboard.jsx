@@ -17,6 +17,7 @@ import {
 import { Link } from "react-router-dom";
 
 import useAdminDashboard from "../hooks/useAdminDashboard";
+import { StatusBadge } from "../../../components/ui";
 
 import "./admin.css";
 
@@ -355,11 +356,7 @@ const AdminDashboard = () => {
                         </td>
 
                         <td>
-                          <span
-                            className={`admin-status admin-status--${order.status || "unknown"}`}
-                          >
-                            {formatStatus(order.status)}
-                          </span>
+                          <StatusBadge status={order.status} size="sm" />
                         </td>
 
                         <td className="admin-dashboard__date">

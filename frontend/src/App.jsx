@@ -9,7 +9,9 @@ import { Toaster } from "sonner";
 
 import ProtectedAccountRoute from "./features/account/components/ProtectedAccountRoute";
 import ProtectedAdminRoute from "./features/admin/components/ProtectedAdminRoute";
+import ProtectedVendorRoute from "./features/vendor/components/ProtectedVendorRoute";
 import AdminLayout from "./features/admin/components/AdminLayout";
+import VendorLayout from "./features/vendor/components/VendorLayout";
 
 // Public pages
 const HomePage = lazy(() => import("./pages/HomePage"));
@@ -36,6 +38,22 @@ const ForgotPasswordPage = lazy(
 );
 const VerifyEmailPage = lazy(
   () => import("./features/account/pages/VerifyEmailPage")
+);
+
+const VendorApplyPage = lazy(
+  () => import("./features/vendor/pages/VendorApplyPage")
+);
+
+const VendorDashboard = lazy(
+  () => import("./features/vendor/pages/VendorDashboard")
+);
+
+const VendorSectionPlaceholder = lazy(
+  () => import("./features/vendor/pages/VendorSectionPlaceholder")
+);
+
+const VendorShowcasePage = lazy(
+  () => import("./features/vendor/pages/VendorShowcasePage")
 );
 
 const AccountDashboard = lazy(
@@ -146,6 +164,12 @@ function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
+          {/* Vendor application (signed-in customers) */}
+          <Route path="/vendor/apply" element={<VendorApplyPage />} />
+
+          {/* Vendor showcase (Slice 0 placeholder) */}
+          <Route path="/showcase" element={<VendorShowcasePage />} />
+
           {/* Protected customer routes */}
           <Route element={<ProtectedAccountRoute />}>
             <Route path="/account" element={<AccountDashboard />} />
@@ -156,6 +180,38 @@ function App() {
               path="/account/orders/:orderId"
               element={<OrderDetailsPage />}
             />
+          </Route>
+
+          {/* Protected vendor routes */}
+          <Route element={<ProtectedVendorRoute />}>
+            <Route element={<VendorLayout />}>
+              <Route path="/vendor" element={<VendorDashboard />} />
+
+              <Route
+                path="/vendor/products"
+                element={<VendorSectionPlaceholder section="products" />}
+              />
+
+              <Route
+                path="/vendor/orders"
+                element={<VendorSectionPlaceholder section="orders" />}
+              />
+
+              <Route
+                path="/vendor/earnings"
+                element={<VendorSectionPlaceholder section="earnings" />}
+              />
+
+              <Route
+                path="/vendor/payouts"
+                element={<VendorSectionPlaceholder section="payouts" />}
+              />
+
+              <Route
+                path="/vendor/profile"
+                element={<VendorSectionPlaceholder section="profile" />}
+              />
+            </Route>
           </Route>
 
           {/* Protected admin routes */}

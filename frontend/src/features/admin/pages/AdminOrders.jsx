@@ -18,8 +18,9 @@ import useAdminOrders from "../hooks/useAdminOrders";
 import {
   formatOrderDate,
   formatOrderPrice,
-  getOrderStatusLabel,
 } from "../../orders/utils/orderUtils";
+
+import { StatusBadge } from "../../../components/ui";
 
 import "./admin-orders.css";
 
@@ -29,6 +30,7 @@ const STATUS_OPTIONS = [
   ["confirmed", "Confirmed"],
   ["processing", "Processing"],
   ["shipped", "Shipped"],
+  ["partially_delivered", "Partially Delivered"],
   ["delivered", "Delivered"],
   ["cancelled", "Cancelled"],
 ];
@@ -407,11 +409,7 @@ const AdminOrders = () => {
                       </td>
 
                       <td>
-                        <span
-                          className={`admin-orders__status admin-orders__status--${order.status || "unknown"}`}
-                        >
-                          {getOrderStatusLabel(order.status)}
-                        </span>
+                        <StatusBadge status={order.status} size="sm" />
                       </td>
 
                       <td className="admin-orders__date">

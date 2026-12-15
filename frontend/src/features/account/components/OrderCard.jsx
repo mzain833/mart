@@ -1,6 +1,8 @@
 
 import { Package } from "lucide-react";
 
+import { StatusBadge } from "../../../components/ui";
+
 const formatPrice = (amount) =>
   new Intl.NumberFormat("en-PK", {
     style: "currency",
@@ -24,7 +26,7 @@ const OrderCard = ({ order }) => {
 
       <div className="account-order-total">
         <strong>{formatPrice(order.subtotal)}</strong>
-        <span>{order.status}</span>
+        <StatusBadge status={order.status} size="sm" />
       </div>
     </article>
   );

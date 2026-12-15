@@ -1,0 +1,152 @@
+
+/* =========================================
+   Vendor workspace motion (Slice 0)
+   Calm, expensive motion built from CSS only.
+   Every rule is gated by prefers-reduced-motion.
+   ========================================= */
+
+@keyframes nx-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nx-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes nx-shimmer {
+  from {
+    background-position: -240px 0;
+  }
+  to {
+    background-position: calc(240px + 100%) 0;
+  }
+}
+
+@keyframes nx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nx-flash {
+  0% {
+    background: var(--color-accent-soft);
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@keyframes nx-grow-y {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+/* Base (non-motion) styles keep components usable when motion is off. */
+.nx-skeleton {
+  border-radius: var(--radius-md);
+  background: #f1eee7;
+}
+
+.nx-reveal,
+.nx-route,
+.nx-page {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .nx-page {
+    animation: nx-fade-up var(--dur-slow) var(--ease-luxe) both;
+  }
+
+  .nx-route {
+    animation: nx-fade-in var(--dur-base) var(--ease-luxe) both;
+  }
+
+  .nx-reveal {
+    animation: nx-fade-up var(--dur-slow) var(--ease-luxe) both;
+    animation-delay: calc(min(var(--i, 0), 8) * 60ms);
+  }
+
+  .nx-card--interactive {
+    transition:
+      transform var(--dur-base) var(--ease-luxe),
+      box-shadow var(--dur-base) var(--ease-luxe);
+  }
+
+  .nx-card--interactive:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .nx-skeleton {
+    background: linear-gradient(90deg, #f1eee7 0%, #f8f6f1 50%, #f1eee7 100%);
+    background-size: 240px 100%;
+    animation: nx-shimmer 1.4s linear infinite;
+  }
+
+  .nx-sidebar__link.is-active::before {
+    animation: nx-grow-y var(--dur-base) var(--ease-luxe) both;
+  }
+
+  .nx-flash td,
+  .nx-flash {
+    animation: nx-flash 700ms var(--ease-luxe) both;
+  }
+
+  .nx-modal-backdrop {
+    animation: nx-fade-in var(--dur-base) var(--ease-luxe) both;
+  }
+
+  .nx-modal-panel {
+    animation: nx-pop var(--dur-base) var(--ease-luxe) both;
+  }
+
+  .nx-btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-page,
+  .nx-route,
+  .nx-reveal,
+  .nx-skeleton,
+  .nx-flash,
+  .nx-flash td,
+  .nx-modal-backdrop,
+  .nx-modal-panel,
+  .nx-sidebar__link.is-active::before {
+    animation: none;
+  }
+
+  .nx-card--interactive,
+  .nx-btn {
+    transition: none;
+  }
+
+  .nx-card--interactive:hover {
+    transform: none;
+  }
+}
