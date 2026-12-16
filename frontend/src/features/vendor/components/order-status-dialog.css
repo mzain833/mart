@@ -1,0 +1,172 @@
+/* =========================================
+   Order status dialog (Slice 5)
+   ========================================= */
+
+.order-status-dialog__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin-top: var(--space-4);
+}
+
+.order-status-dialog__options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.order-status-dialog__label {
+  display: block;
+  padding: 0;
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.order-status-dialog__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-3);
+}
+
+.order-status-dialog__option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 46px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.order-status-dialog__option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.order-status-dialog__option:hover:not(.is-disabled) {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.order-status-dialog__option:focus-within {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 4px rgb(198 164 106 / 18%);
+}
+
+.order-status-dialog__option.is-active {
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+  box-shadow: 0 0 0 3px rgb(198 164 106 / 16%);
+}
+
+.order-status-dialog__option.is-danger.is-active {
+  border-color: var(--status-danger-fg);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+  box-shadow: 0 0 0 3px rgb(180 35 24 / 12%);
+}
+
+.order-status-dialog__option.is-danger:hover {
+  border-color: var(--status-danger-fg);
+  background: var(--status-danger-bg);
+  color: var(--status-danger-fg);
+}
+
+.order-status-dialog__option-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex-shrink: 0;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  background: transparent;
+}
+
+.order-status-dialog__option.is-active .order-status-dialog__option-dot {
+  background: currentColor;
+}
+
+.order-status-dialog__option-label {
+  line-height: 1.2;
+}
+
+.order-status-dialog__reason {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.order-status-dialog__reason-input {
+  min-height: 96px;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.6;
+  resize: vertical;
+  transition:
+    border-color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.order-status-dialog__reason-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.order-status-dialog__reason-input:focus {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 4px rgb(198 164 106 / 18%);
+}
+
+.order-status-dialog__reason-input.is-invalid {
+  border-color: var(--status-danger-fg);
+}
+
+.order-status-dialog__reason-help {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+
+.order-status-dialog__error {
+  margin: 0;
+  color: var(--status-danger-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 540px) {
+  .order-status-dialog__grid {
+    grid-template-columns: 1fr;
+  }
+}
