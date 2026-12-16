@@ -8,7 +8,8 @@ import "./filter-bar.css";
 /**
  * Search + select + date range filter bar.
  * `selects`: [{ key, label, value, options: [{ value, label }] }]
- * Search input calls `onSearchChange` after a 300ms debounce.
+ * Search input calls `onSearchChange` after a 300ms debounce. Omit
+ * `onSearchChange` to show only the selects/date controls.
  */
 export function FilterBar({
   searchValue = "",
@@ -59,39 +60,41 @@ export function FilterBar({
       className={`nx-filter-bar ${className}`}
       aria-label="Filters"
     >
-      <form
-        className="nx-filter-bar__search"
-        role="search"
-        onSubmit={(event) => {
-          event.preventDefault();
-          submitSearch();
-        }}
-      >
-        <Search size={17} className="nx-filter-bar__search-icon" />
-        <input
-          type="search"
-          value={draftSearch}
-          onChange={(event) => setDraftSearch(event.target.value)}
-          placeholder={searchPlaceholder}
-          aria-label={searchLabel}
-        />
-        {draftSearch && (
-          <button
-            type="button"
-            className="nx-filter-bar__clear-search"
-            onClick={() => {
-              setDraftSearch("");
-              onSearchChangeRef.current?.("");
-            }}
-            aria-label="Clear search"
-          >
-            <X size={15} />
+      {onSearchChange && (
+        <form
+          className="nx-filter-bar__search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            submitSearch();
+          }}
+        >
+          <Search size={17} className="nx-filter-bar__search-icon" />
+          <input
+            type="search"
+            value={draftSearch}
+            onChange={(event) => setDraftSearch(event.target.value)}
+            placeholder={searchPlaceholder}
+            aria-label={searchLabel}
+          />
+          {draftSearch && (
+            <button
+              type="button"
+              className="nx-filter-bar__clear-search"
+              onClick={() => {
+                setDraftSearch("");
+                onSearchChangeRef.current?.("");
+              }}
+              aria-label="Clear search"
+            >
+              <X size={15} />
+            </button>
+          )}
+          <button type="submit" className="nx-btn nx-btn--primary nx-btn--sm">
+            Search
           </button>
-        )}
-        <button type="submit" className="nx-btn nx-btn--primary nx-btn--sm">
-          Search
-        </button>
-      </form>
+        </form>
+      )}
 
       <div className="nx-filter-bar__controls">
         <span className="nx-filter-bar__icon" aria-hidden="true">

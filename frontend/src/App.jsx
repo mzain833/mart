@@ -68,8 +68,12 @@ const VendorProductForm = lazy(
   () => import("./features/vendor/pages/VendorProductForm")
 );
 
-const VendorSectionPlaceholder = lazy(
-  () => import("./features/vendor/pages/VendorSectionPlaceholder")
+const VendorEarnings = lazy(
+  () => import("./features/vendor/pages/VendorEarnings")
+);
+
+const VendorPayouts = lazy(
+  () => import("./features/vendor/pages/VendorPayouts")
 );
 
 const VendorShowcasePage = lazy(
@@ -226,15 +230,9 @@ function App() {
                 element={<VendorOrderDetails />}
               />
 
-              <Route
-                path="/vendor/earnings"
-                element={<VendorSectionPlaceholder section="earnings" />}
-              />
+              <Route path="/vendor/earnings" element={<VendorEarnings />} />
 
-              <Route
-                path="/vendor/payouts"
-                element={<VendorSectionPlaceholder section="payouts" />}
-              />
+              <Route path="/vendor/payouts" element={<VendorPayouts />} />
 
               <Route
                 path="/vendor/profile"
