@@ -213,6 +213,7 @@
 }
 
 .admin-payouts__vendor-name {
+  position: relative;
   color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 650;
@@ -220,6 +221,13 @@
   text-decoration: none;
   overflow-wrap: anywhere;
   transition: color var(--dur-fast) ease;
+}
+
+/* Expand the touch target to at least 44px without changing row density. */
+a.admin-payouts__vendor-name::after {
+  position: absolute;
+  inset: -13px -10px;
+  content: "";
 }
 
 a.admin-payouts__vendor-name:hover {

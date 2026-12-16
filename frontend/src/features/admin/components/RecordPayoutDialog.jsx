@@ -13,6 +13,8 @@ import "./vendor-action-dialogs.css";
 const REFERENCE_MIN = 3;
 const REFERENCE_MAX = 120;
 const NOTE_MAX = 500;
+const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/;
+const MAX_PAYOUT_AMOUNT = 1000000000;
 
 const createIdempotencyKey = () => {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -78,8 +80,18 @@ export default function RecordPayoutDialog({
 
     if (trimmedAmount === "") {
       errors.amount = "Enter the amount you are paying out.";
-    } else if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    } else if (
+      !AMOUNT_PATTERN.test(trimmedAmount) ||
+      !Number.isFinite(numericAmount)
+    ) {
+      errors.amount =
+        "Enter a valid amount with numbers only and up to 2 decimal places.";
+    } else if (numericAmount <= 0) {
       errors.amount = "Enter an amount greater than zero.";
+    } else if (numericAmount > MAX_PAYOUT_AMOUNT) {
+      errors.amount = `Amount cannot exceed ${formatCurrency(
+        MAX_PAYOUT_AMOUNT
+      )}.`;
     } else if (numericAmount > available + 0.000001) {
       errors.amount = `Amount cannot exceed the available balance of ${formatCurrency(
         available
