@@ -1,0 +1,389 @@
+/* =========================================
+   Admin vendor payouts (Slice 8)
+   ========================================= */
+
+.admin-payouts {
+  padding-bottom: var(--space-12);
+}
+
+.admin-payouts__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.admin-payouts__spin {
+  animation: admin-payouts-spin 0.9s linear infinite;
+}
+
+@keyframes admin-payouts-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Explainer ---------- */
+
+.admin-payouts__explainer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+  padding: var(--space-4) var(--space-5);
+  border: 1px solid #efe3cb;
+  border-radius: var(--radius-xl);
+  background:
+    linear-gradient(
+      135deg,
+      var(--color-accent-soft) 0%,
+      #fbf8f1 62%,
+      var(--color-surface) 100%
+    );
+  box-shadow: var(--shadow-sm);
+}
+
+.admin-payouts__explainer-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #efe3cb;
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-accent-hover);
+  box-shadow: 0 4px 12px rgb(198 164 106 / 14%);
+}
+
+.admin-payouts__explainer-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.admin-payouts__explainer-copy strong {
+  display: block;
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+}
+
+.admin-payouts__explainer-copy p {
+  margin: 2px 0 0;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+
+.admin-payouts__explainer-link {
+  display: inline-flex;
+  min-height: 44px;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid #e6d6b8;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 72%);
+  color: var(--color-accent-hover);
+  font-size: 12.5px;
+  font-weight: 650;
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.admin-payouts__explainer-link:hover {
+  border-color: var(--color-accent);
+  background: var(--color-surface);
+  color: var(--color-primary);
+}
+
+.admin-payouts__explainer-link:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Filters ---------- */
+
+.admin-payouts__filter-note {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Panel ---------- */
+
+.admin-payouts__panel {
+  margin-top: var(--space-5);
+  padding: 0;
+  overflow: hidden;
+}
+
+.admin-payouts__panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+}
+
+.admin-payouts__panel-head .nx-card__hint {
+  margin-top: 4px;
+}
+
+.admin-payouts__panel-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #efe3cb;
+  border-radius: 10px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+/* ---------- Table ---------- */
+
+.admin-payouts__table-wrap {
+  position: relative;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.admin-payouts__table {
+  min-width: 820px;
+}
+
+.admin-payouts__table thead th,
+.admin-payouts__table tbody td {
+  padding-right: var(--space-4);
+  padding-left: var(--space-4);
+}
+
+.admin-payouts__table tbody td {
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
+  vertical-align: middle;
+}
+
+.admin-payouts__vendor {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.admin-payouts__avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: var(--color-navy-soft);
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.admin-payouts__vendor-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-payouts__vendor-name {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.35;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color var(--dur-fast) ease;
+}
+
+a.admin-payouts__vendor-name:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+.admin-payouts__vendor-name:focus-visible {
+  border-radius: 6px;
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.admin-payouts__vendor-slug {
+  color: var(--color-text-muted);
+  font-size: 11.5px;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.admin-payouts__method {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--radius-full);
+  background: var(--color-navy-soft);
+  color: var(--color-primary);
+  font-size: 11.5px;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.admin-payouts__reference {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.admin-payouts__amount {
+  color: var(--color-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-payouts__date {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-payouts__note {
+  display: block;
+  min-width: 120px;
+  max-width: 260px;
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.admin-payouts__muted {
+  color: var(--color-text-muted);
+  font-size: 12.5px;
+}
+
+/* ---------- Skeleton ---------- */
+
+.admin-payouts__skeletons {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.admin-payouts__skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid #f4f1ea;
+}
+
+.admin-payouts__skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Pagination ---------- */
+
+.admin-payouts__panel .nx-pagination {
+  padding: var(--space-4) var(--space-6) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1180px) {
+  .admin-payouts__table thead th,
+  .admin-payouts__table tbody td {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  .admin-payouts__note {
+    min-width: 100px;
+    max-width: 200px;
+  }
+}
+
+@media (max-width: 900px) {
+  .admin-payouts__explainer {
+    align-items: flex-start;
+    flex-wrap: wrap;
+    padding: var(--space-4);
+  }
+
+  .admin-payouts__explainer-copy {
+    flex-basis: calc(100% - 40px - var(--space-4));
+  }
+
+  .admin-payouts__explainer-link {
+    margin-left: calc(40px + var(--space-4));
+  }
+
+  .admin-payouts__panel-head {
+    padding: var(--space-5);
+  }
+
+  .admin-payouts__skeleton-row {
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-4);
+  }
+
+  .admin-payouts__panel .nx-pagination {
+    padding: var(--space-4) var(--space-5);
+  }
+}
+
+@media (max-width: 540px) {
+  .admin-payouts__explainer {
+    gap: var(--space-3);
+  }
+
+  .admin-payouts__explainer-copy {
+    flex-basis: calc(100% - 40px - var(--space-3));
+  }
+
+  .admin-payouts__explainer-link {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-payouts__spin {
+    animation: none;
+  }
+
+  .admin-payouts__explainer-link,
+  .admin-payouts__vendor-name {
+    transition: none;
+  }
+}

@@ -126,6 +126,9 @@ const AdminVendors = lazy(
 const AdminVendorDetails = lazy(
   () => import("./features/admin/pages/AdminVendorDetails")
 );
+const AdminPayouts = lazy(
+  () => import("./features/admin/pages/AdminPayouts")
+);
 
 function PageLoader() {
   return (
@@ -300,6 +303,8 @@ function App() {
                 path="/admin/vendors/:vendorId"
                 element={<AdminVendorDetails />}
               />
+
+              <Route path="/admin/payouts" element={<AdminPayouts />} />
             </Route>
           </Route>
 

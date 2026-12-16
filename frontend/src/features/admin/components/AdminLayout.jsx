@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Store,
   Users,
+  Wallet,
   X,
   Truck,
 } from "lucide-react";
@@ -64,6 +65,11 @@ const NAVIGATION_ITEMS = [
     label: "Vendors",
     path: "/admin/vendors",
     icon: Store,
+  },
+  {
+    label: "Payouts",
+    path: "/admin/payouts",
+    icon: Wallet,
   },
 ];
 
