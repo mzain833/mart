@@ -1,10 +1,26 @@
 
 import nodemailer from "nodemailer";
 
+import logger from "../../utils/logger.js";
+
 const BRAND = {
   name: "NexaMart",
   gold: "#D8B46A",
 };
+
+const FREE_MAIL_DOMAINS = new Set([
+  "gmail.com",
+  "googlemail.com",
+  "yahoo.com",
+  "ymail.com",
+  "outlook.com",
+  "hotmail.com",
+  "live.com",
+  "icloud.com",
+]);
+
+const LOCAL_URL_PATTERN =
+  /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::|\/|$)/i;
 
 const escapeHtml = (value = "") =>
   String(value).replace(/[&<>"']/g, (character) => {
@@ -18,6 +34,40 @@ const escapeHtml = (value = "") =>
 
     return entities[character];
   });
+
+const getFromAddress = () =>
+  process.env.SMTP_FROM_EMAIL?.trim() ||
+  process.env.SMTP_USER?.trim() ||
+  "";
+
+let deliverabilityCheckDone = false;
+
+const warnAboutDeliverabilityConfig = () => {
+  if (deliverabilityCheckDone) return;
+
+  deliverabilityCheckDone = true;
+
+  const senderAddress = getFromAddress();
+  const senderDomain = senderAddress.includes("@")
+    ? senderAddress.split("@").pop().toLowerCase()
+    : "";
+
+  if (FREE_MAIL_DOMAINS.has(senderDomain)) {
+    logger.warn(
+      "SMTP is sending from a free mailbox provider. Configure SMTP_FROM_EMAIL on a verified custom domain with SPF, DKIM and DMARC records for reliable inbox delivery.",
+      { senderDomain }
+    );
+  }
+
+  const clientUrl = process.env.CLIENT_URL?.trim() || "";
+
+  if (LOCAL_URL_PATTERN.test(clientUrl)) {
+    logger.warn(
+      "CLIENT_URL points to a local address. Email links will not work on other devices and mailbox providers may flag them as suspicious. Set CLIENT_URL to the public HTTPS site URL for production.",
+      { nodeEnv: process.env.NODE_ENV || "development" }
+    );
+  }
+};
 
 const createTransporter = () => {
   const {
@@ -37,10 +87,24 @@ const createTransporter = () => {
     throw new Error("SMTP configuration is incomplete.");
   }
 
+  const port = Number(SMTP_PORT);
+  const secure = String(SMTP_SECURE).toLowerCase() === "true";
+  const requireTls =
+    !secure &&
+    String(process.env.SMTP_REQUIRE_TLS ?? "true")
+      .toLowerCase() !== "false";
+
   return nodemailer.createTransport({
     host: SMTP_HOST,
-    port: Number(SMTP_PORT),
-    secure: SMTP_SECURE === "true",
+    port,
+    secure,
+    ...(requireTls ? { requireTLS: true } : {}),
+    tls: {
+      minVersion: "TLSv1.2",
+    },
+    connectionTimeout: 15000,
+    greetingTimeout: 10000,
+    socketTimeout: 20000,
     auth: {
       user: SMTP_USER,
       pass: SMTP_APP_PASSWORD.replace(/\s/g, ""),
@@ -48,104 +112,157 @@ const createTransporter = () => {
   });
 };
 
-const createVerificationHtml = ({ safeName, safeUrl }) => `
+const getMailHeaders = () => ({
+  "Auto-Submitted": "auto-generated",
+  "X-Auto-Response-Suppress": "All",
+});
+
+const sendMail = async ({ to, subject, text, html }) => {
+  warnAboutDeliverabilityConfig();
+
+  const transporter = createTransporter();
+  const fromName = process.env.SMTP_FROM_NAME || BRAND.name;
+  const replyTo = process.env.SMTP_REPLY_TO?.trim();
+
+  await transporter.sendMail({
+    from: {
+      name: fromName,
+      address: getFromAddress(),
+    },
+    to,
+    ...(replyTo ? { replyTo } : {}),
+    subject,
+    headers: getMailHeaders(),
+    text,
+    html,
+  });
+};
+
+const createVerificationHtml = ({ safeName, safeUrl, safeEmail }) => {
+  const year = new Date().getFullYear();
+
+  return `
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
   <title>Verify your NexaMart account</title>
 </head>
-<body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#1f2937;background:#ffffff;">
-  <main style="max-width:520px;margin:0 auto;">
-    <h1 style="font-size:24px;margin-bottom:24px;">
-      NEXA<span style="color:${BRAND.gold};">MART</span>
-    </h1>
+<body style="margin:0;padding:0;background-color:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
+    Confirm your email address to activate your NexaMart account.
+  </div>
 
-    <h2 style="font-size:20px;">Verify your email address</h2>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f5f5f4;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e7e5e4;border-radius:10px;">
+          <tr>
+            <td style="padding:32px 32px 24px;">
+              <p style="margin:0 0 24px;font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.18em;color:#111827;">
+                NEXA<span style="color:${BRAND.gold};">MART</span>
+              </p>
 
-    <p>Hello ${safeName},</p>
+              <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827;">
+                Verify your email address
+              </h1>
 
-    <p>
-      Thank you for creating your NexaMart account.
-      Please verify your email address using the link below.
-    </p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">
+                Hello ${safeName},
+              </p>
 
-    <p style="margin:28px 0;">
-      <a
-        href="${safeUrl}"
-        style="display:inline-block;padding:13px 24px;background:${BRAND.gold};color:#111827;text-decoration:none;font-weight:bold;border-radius:5px;"
-      >
-        Verify Email Address
-      </a>
-    </p>
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">
+                Thank you for creating your NexaMart account. Confirm this
+                email address to activate your account and sign in.
+              </p>
 
-    <p style="font-size:14px;">
-      If the button does not work, copy and paste this URL into your browser:
-    </p>
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+                <tr>
+                  <td style="border-radius:6px;background-color:${BRAND.gold};">
+                    <a
+                      href="${safeUrl}"
+                      style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:bold;color:#111827;text-decoration:none;border-radius:6px;"
+                    >
+                      Verify email address
+                    </a>
+                  </td>
+                </tr>
+              </table>
 
-    <p style="font-size:13px;word-break:break-all;">
-      <a href="${safeUrl}">${safeUrl}</a>
-    </p>
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#4b5563;">
+                If the button does not work, copy and paste this link into your browser:
+              </p>
 
-    <p style="font-size:13px;color:#64748b;">
-      This verification link expires in 30 minutes.
-      If you did not create this account, you can ignore this email.
-    </p>
+              <p style="margin:0 0 24px;font-size:12px;line-height:1.6;word-break:break-all;">
+                <a href="${safeUrl}" style="color:#8a6a1f;">${safeUrl}</a>
+              </p>
 
-    <p style="font-size:13px;color:#64748b;">
-      NexaMart — Secure Shopping. Trusted Experience.
-    </p>
-  </main>
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#6b7280;">
+                This verification link expires in 30 minutes. If you did not
+                create this account, you can safely ignore this email.
+              </p>
+
+              <p style="margin:0;padding-top:20px;border-top:1px solid #f0eeea;font-size:12px;line-height:1.6;color:#9ca3af;">
+                This email was sent to
+                <span style="color:#6b7280;">${safeEmail}</span>
+                because a NexaMart account was created with this address.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px 24px;border-top:1px solid #f0eeea;font-size:12px;line-height:1.6;color:#9ca3af;">
+              NexaMart &middot; Secure Shopping. Trusted Experience.<br />
+              &copy; ${year} NexaMart. All rights reserved.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>
 `;
+};
 
 const sendVerificationEmail = async ({
   email,
   fullName,
   verificationUrl,
 }) => {
-  const transporter = createTransporter();
-
   const safeName = escapeHtml(fullName);
   const safeUrl = escapeHtml(verificationUrl);
-  const fromName = process.env.SMTP_FROM_NAME || BRAND.name;
+  const safeEmail = escapeHtml(email);
+  const year = new Date().getFullYear();
 
   const text = [
     `Hello ${fullName},`,
     "",
-    "Thank you for creating your NexaMart account.",
+    "Thank you for creating your NexaMart account. Confirm this email address to activate your account and sign in.",
     "",
-    "Please verify your email address using the link below:",
+    "Verify your email address using the link below:",
     verificationUrl,
     "",
     "This verification link expires in 30 minutes.",
     "",
-    "If you did not create this account, you can ignore this email.",
+    "If you did not create this account, you can safely ignore this email.",
+    "",
+    `This email was sent to ${email} because a NexaMart account was created with this address.`,
     "",
     "NexaMart",
     "Secure Shopping. Trusted Experience.",
+    `© ${year} NexaMart. All rights reserved.`,
   ].join("\n");
 
-  await transporter.sendMail({
-    from: {
-      name: fromName,
-      address: process.env.SMTP_USER,
-    },
+  await sendMail({
     to: email,
-    subject: "Verify your NexaMart account",
-
-    headers: {
-      "X-Entity-Ref-ID": `nexamart-verification-${Date.now()}`,
-      "X-Auto-Response-Suppress": "All",
-      "Precedence": "transactional",
-    },
-
+    subject: "Verify your NexaMart email address",
     text,
     html: createVerificationHtml({
       safeName,
       safeUrl,
+      safeEmail,
     }),
   });
 };
@@ -183,25 +300,10 @@ const sendTransactionalEmail = async ({
   subject,
   text,
   html,
-  reference,
 }) => {
-  const transporter = createTransporter();
-  const fromName = process.env.SMTP_FROM_NAME || BRAND.name;
-
-  await transporter.sendMail({
-    from: {
-      name: fromName,
-      address: process.env.SMTP_USER,
-    },
+  await sendMail({
     to,
     subject,
-
-    headers: {
-      "X-Entity-Ref-ID": `nexamart-${reference}-${Date.now()}`,
-      "X-Auto-Response-Suppress": "All",
-      "Precedence": "transactional",
-    },
-
     text,
     html,
   });
@@ -281,7 +383,6 @@ const sendVendorStatusEmail = async ({
       intro: "Vendor account update.",
       bodyHtml,
     }),
-    reference: `vendor-status-${status}`,
   });
 };
 
@@ -368,7 +469,6 @@ const sendVendorNewOrderEmail = async ({
       intro: "A new order is ready for fulfillment.",
       bodyHtml,
     }),
-    reference: "vendor-new-order",
   });
 };
 
@@ -425,7 +525,6 @@ const sendVendorPayoutEmail = async ({
       intro: "Your vendor payout has been recorded.",
       bodyHtml,
     }),
-    reference: "vendor-payout",
   });
 };
 

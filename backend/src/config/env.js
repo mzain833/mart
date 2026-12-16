@@ -48,6 +48,23 @@ const validateEnv = () => {
     throw new Error("CLIENT_URL must use HTTPS in production.");
   }
 
+  const localHostnames = new Set([
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "::1",
+    "[::1]",
+  ]);
+
+  if (
+    process.env.NODE_ENV === "production" &&
+    localHostnames.has(clientUrl.hostname.toLowerCase())
+  ) {
+    throw new Error(
+      "CLIENT_URL must use a public domain in production so email verification links work."
+    );
+  }
+
   const port = Number(process.env.PORT || 5000);
 
   if (!Number.isInteger(port) || port < 1 || port > 65535) {

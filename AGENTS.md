@@ -234,7 +234,7 @@ route -> auth/authorization middleware -> validate(schema) -> controller -> serv
 - Protected routes use `authenticate`; optional identity uses
   `optionalAuthenticate` (used by order creation for guests).
 - Roles are `customer`, `admin`, `super_admin`, and `vendor`.
-  - `authorizeAdmin` allows only `admin`.
+  - `authorizeAdmin` allows `admin` and `super_admin`.
   - `authorizeSuperAdmin` allows only `super_admin`.
   - Vendors are not yet granted admin routes; do not broaden authorization
     without an explicit requirement.
