@@ -12,31 +12,13 @@ import {
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { formatOrderDate } from "../../orders/utils/orderUtils";
 import useVendorPayouts from "../hooks/useVendorPayouts";
+import { getPayoutMethodLabel } from "../utils/payoutMethods";
 
 import "./vendor-payouts.css";
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-PK");
 
-const METHOD_LABELS = Object.freeze({
-  bank_transfer: "Bank transfer",
-  easypaisa: "Easypaisa",
-  jazzcash: "JazzCash",
-  cash: "Cash",
-  other: "Other",
-});
-
 const formatNumber = (value) => NUMBER_FORMATTER.format(Number(value) || 0);
-
-const formatMethod = (method) => {
-  if (!method) return "—";
-
-  return (
-    METHOD_LABELS[method] ||
-    String(method)
-      .replace(/[_-]+/g, " ")
-      .replace(/\b\w/g, (character) => character.toUpperCase())
-  );
-};
 
 const formatPayoutDate = (value) => {
   if (!value) return "—";
@@ -229,7 +211,7 @@ const VendorPayouts = () => {
                     <tr key={payout._id}>
                       <td>
                         <span className="vendor-payouts__method">
-                          {formatMethod(payout.method)}
+                          {getPayoutMethodLabel(payout.method)}
                         </span>
                       </td>
 

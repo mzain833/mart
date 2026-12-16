@@ -10,6 +10,7 @@ import {
   Package,
   ShieldCheck,
   ShoppingBag,
+  Store,
   Users,
   X,
   Truck,
@@ -58,6 +59,11 @@ const NAVIGATION_ITEMS = [
     label: "Customers",
     path: "/admin/customers",
     icon: Users,
+  },
+  {
+    label: "Vendors",
+    path: "/admin/vendors",
+    icon: Store,
   },
 ];
 

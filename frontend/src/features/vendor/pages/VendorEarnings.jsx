@@ -20,32 +20,18 @@ import {
   StatCard,
   StatusBadge,
 } from "../../../components/ui";
-import { formatCurrency } from "../../../lib/formatCurrency";
-import { formatOrderDate } from "../../orders/utils/orderUtils";
 import useVendorEarnings from "../hooks/useVendorEarnings";
 import { LEDGER_TYPE_FILTERS } from "../hooks/useVendorEarnings";
+import {
+  formatLedgerDate,
+  formatSignedCurrency,
+} from "../utils/ledgerUtils";
 
 import "./vendor-earnings.css";
 
 const NUMBER_FORMATTER = new Intl.NumberFormat("en-PK");
 
 const formatNumber = (value) => NUMBER_FORMATTER.format(Number(value) || 0);
-
-const formatSignedCurrency = (value) => {
-  const numeric = Number(value) || 0;
-
-  return numeric < 0
-    ? `-${formatCurrency(Math.abs(numeric))}`
-    : formatCurrency(numeric);
-};
-
-const formatAvailableOn = (value) => {
-  if (!value) return "—";
-
-  const date = new Date(value);
-
-  return Number.isNaN(date.getTime()) ? "—" : formatOrderDate(date);
-};
 
 const getEntryLabel = (entryType) =>
   entryType === "reversal" ? "Reversal" : "Sale";
@@ -354,7 +340,7 @@ const VendorEarnings = () => {
                           className="vendor-earnings__available"
                           dateTime={entry.availableAt || undefined}
                         >
-                          {formatAvailableOn(entry.availableAt)}
+                          {formatLedgerDate(entry.availableAt)}
                         </time>
                       </td>
                     </tr>

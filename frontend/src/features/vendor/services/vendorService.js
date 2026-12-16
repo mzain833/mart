@@ -195,6 +195,24 @@ const vendorService = {
     );
     return response.data.data;
   },
+
+  // Change vendor status (super_admin)
+  async updateAdminVendorStatus(vendorId, payload) {
+    const response = await apiClient.patch(
+      `${ADMIN_VENDOR_BASE}/${encodeURIComponent(vendorId)}/status`,
+      payload
+    );
+    return response.data.data;
+  },
+
+  // Change vendor commission (super_admin); commissionRate is a fraction 0..1
+  async updateAdminVendorCommission(vendorId, payload) {
+    const response = await apiClient.patch(
+      `${ADMIN_VENDOR_BASE}/${encodeURIComponent(vendorId)}/commission`,
+      payload
+    );
+    return response.data.data;
+  },
 };
 
 export default vendorService;

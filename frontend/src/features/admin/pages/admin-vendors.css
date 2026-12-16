@@ -1,0 +1,395 @@
+/* =========================================
+   Admin vendors directory (Slice 7)
+   ========================================= */
+
+.admin-vendors {
+  padding-bottom: var(--space-12);
+}
+
+.admin-vendors__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.admin-vendors__spin {
+  animation: admin-vendors-spin 0.9s linear infinite;
+}
+
+@keyframes admin-vendors-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Status tabs ---------- */
+
+.admin-vendors__tabs {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+  padding: 6px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xl);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-sm);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.admin-vendors__tab {
+  display: inline-flex;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 15px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--color-text-secondary);
+  font-family: var(--font-primary);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease,
+    box-shadow var(--dur-fast) ease;
+}
+
+.admin-vendors__tab:hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text-primary);
+}
+
+.admin-vendors__tab:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.admin-vendors__tab.is-active {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: #fff;
+  box-shadow: 0 6px 16px rgb(23 36 59 / 18%);
+}
+
+.admin-vendors__tab-label {
+  line-height: 1;
+}
+
+.admin-vendors__tab-dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #d99a2b;
+}
+
+.admin-vendors__tab.is-active .admin-vendors__tab-dot {
+  background: #f3c56a;
+  box-shadow: 0 0 0 3px rgb(243 197 106 / 24%);
+}
+
+.admin-vendors__tab-count {
+  display: inline-grid;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 7px;
+  place-items: center;
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  color: var(--color-text-secondary);
+  font-size: 11.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.admin-vendors__tab-count.is-attention {
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+}
+
+.admin-vendors__tab.is-active .admin-vendors__tab-count {
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+}
+
+.admin-vendors__tab.is-active .admin-vendors__tab-count.is-attention {
+  background: #f3c56a;
+  color: #4a3200;
+}
+
+.admin-vendors__filter-note {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- Panel ---------- */
+
+.admin-vendors__panel {
+  margin-top: var(--space-5);
+  padding: 0;
+  overflow: hidden;
+}
+
+.admin-vendors__panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-6) var(--space-6) var(--space-5);
+}
+
+.admin-vendors__panel-head .nx-card__hint {
+  margin-top: 4px;
+}
+
+.admin-vendors__panel-icon {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid #efe3cb;
+  border-radius: 10px;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+/* ---------- Table ---------- */
+
+.admin-vendors__table-wrap {
+  position: relative;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.admin-vendors__table {
+  min-width: 680px;
+}
+
+.admin-vendors__table tbody td {
+  padding-top: var(--space-4);
+  padding-bottom: var(--space-4);
+  vertical-align: middle;
+}
+
+.admin-vendors__table tbody tr.admin-vendors__row--pending td:first-child {
+  box-shadow: inset 3px 0 0 var(--color-accent);
+}
+
+.admin-vendors__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.admin-vendors__avatar {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 1px solid var(--color-border);
+  border-radius: 11px;
+  background: var(--color-navy-soft);
+  color: var(--color-primary);
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.admin-vendors__avatar.is-pending {
+  border-color: #efe3cb;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+.admin-vendors__name {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 650;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  transition: color var(--dur-fast) ease;
+}
+
+.admin-vendors__name:hover {
+  color: var(--color-accent-hover);
+  text-decoration: underline;
+}
+
+.admin-vendors__name:focus-visible,
+.admin-vendors__view:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.admin-vendors__slug {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  overflow-wrap: anywhere;
+}
+
+.admin-vendors__commission {
+  color: var(--color-primary);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-vendors__date {
+  color: var(--color-text-secondary);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.admin-vendors__pending {
+  box-shadow: 0 0 0 3px rgb(253 243 220 / 78%);
+}
+
+.admin-vendors__actions-head {
+  width: 1%;
+  text-align: right;
+}
+
+.admin-vendors__actions-cell {
+  padding-top: var(--space-2) !important;
+  padding-bottom: var(--space-2) !important;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.admin-vendors__view {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--color-primary);
+  font-size: 12.5px;
+  font-weight: 650;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.admin-vendors__view:hover {
+  border-color: #efe3cb;
+  background: var(--color-accent-soft);
+  color: var(--color-accent-hover);
+}
+
+/* ---------- Skeleton ---------- */
+
+.admin-vendors__skeletons {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.admin-vendors__skeleton-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid #f4f1ea;
+}
+
+.admin-vendors__skeleton-row:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Pagination ---------- */
+
+.admin-vendors__panel .nx-pagination {
+  padding: var(--space-4) var(--space-6) var(--space-5);
+  border-top: 1px solid var(--color-border);
+}
+
+/* ---------- Responsive ---------- */
+
+@media (max-width: 1180px) {
+  .admin-vendors__table thead th,
+  .admin-vendors__table tbody td {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+}
+
+@media (max-width: 900px) {
+  .admin-vendors__panel-head {
+    padding: var(--space-5);
+  }
+
+  .admin-vendors__skeleton-row {
+    padding: var(--space-4) var(--space-5);
+    gap: var(--space-4);
+  }
+
+  .admin-vendors__panel .nx-pagination {
+    padding: var(--space-4) var(--space-5);
+  }
+}
+
+@media (max-width: 640px) {
+  .admin-vendors__tabs {
+    border-radius: var(--radius-lg);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .admin-vendors__pending {
+    animation: admin-vendors-pending-glow 2.6s ease-in-out infinite;
+  }
+}
+
+@keyframes admin-vendors-pending-glow {
+  0%,
+  100% {
+    box-shadow: 0 0 0 2px rgb(253 243 220 / 70%);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgb(253 243 220 / 25%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-vendors__spin {
+    animation: none;
+  }
+
+  .admin-vendors__tab,
+  .admin-vendors__name,
+  .admin-vendors__view {
+    transition: none;
+  }
+}

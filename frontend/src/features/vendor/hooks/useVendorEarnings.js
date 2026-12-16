@@ -2,12 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import { getApiErrorMessage } from "../../../lib/apiErrors";
 import vendorService from "../services/vendorService";
+import { LEDGER_TYPE_FILTERS } from "../utils/ledgerUtils";
 
-export const LEDGER_TYPE_FILTERS = Object.freeze([
-  { value: "all", label: "All types" },
-  { value: "sale", label: "Sale" },
-  { value: "reversal", label: "Reversal" },
-]);
+export { LEDGER_TYPE_FILTERS };
 
 const PAGE_SIZE = 12;
 
