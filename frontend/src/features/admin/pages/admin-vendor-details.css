@@ -178,7 +178,7 @@
 }
 
 .admin-vendor-detail__actions .nx-btn {
-  min-height: 42px;
+  min-height: 44px;
   padding: 0 14px;
   font-size: 13px;
 }
@@ -485,6 +485,9 @@
 }
 
 .admin-vendor-detail__order-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   color: var(--color-text-primary);
   font-weight: 600;
   text-decoration: none;

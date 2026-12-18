@@ -61,8 +61,8 @@
 
 .vendor-products__flash-close {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   place-items: center;
   border: 0;
@@ -377,6 +377,7 @@
 
 .vendor-products__reason-link {
   display: inline-flex;
+  min-height: 44px;
   align-items: center;
   gap: 4px;
   align-self: center;

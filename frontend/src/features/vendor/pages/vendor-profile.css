@@ -260,8 +260,8 @@
 
 .vendor-profile__copy {
   display: grid;
-  width: 34px;
-  height: 34px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   place-items: center;
   border: 1px solid var(--color-border);

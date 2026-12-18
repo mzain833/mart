@@ -32,6 +32,7 @@
 
 .nx-filter-bar__search input {
   min-width: 0;
+  min-height: 44px;
   flex: 1;
   border: 0;
   background: transparent;
@@ -46,8 +47,8 @@
 
 .nx-filter-bar__clear-search {
   display: grid;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   place-items: center;
   border: 0;
@@ -128,10 +129,6 @@
   .nx-filter-bar__search {
     flex-wrap: wrap;
     padding: var(--space-2);
-  }
-
-  .nx-filter-bar__search input {
-    min-height: 40px;
   }
 
   .nx-filter-bar__icon {

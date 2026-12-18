@@ -95,6 +95,9 @@
 }
 
 .vendor-earnings__order-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   color: var(--color-text-primary);
   font-weight: 600;
   text-decoration: none;

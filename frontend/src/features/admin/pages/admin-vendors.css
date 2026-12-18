@@ -226,6 +226,9 @@
 }
 
 .admin-vendors__name {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   color: var(--color-text-primary);
   font-size: 14px;
   font-weight: 650;

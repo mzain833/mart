@@ -240,7 +240,10 @@
 }
 
 .header-action--vendor {
+  min-width: 44px;
   min-height: 44px;
+  margin-inline: -13px;
+  padding-inline: 13px;
   justify-content: center;
   color: var(--color-accent-hover);
 }

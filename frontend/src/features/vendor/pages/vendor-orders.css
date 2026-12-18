@@ -61,8 +61,8 @@
 
 .vendor-orders__flash-close {
   display: grid;
-  width: 28px;
-  height: 28px;
+  width: 44px;
+  height: 44px;
   flex-shrink: 0;
   place-items: center;
   border: 0;
@@ -129,6 +129,9 @@
 }
 
 .vendor-orders__order-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   color: var(--color-text-primary);
   font-weight: 600;
   text-decoration: none;

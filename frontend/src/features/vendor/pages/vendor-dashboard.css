@@ -19,7 +19,7 @@
 }
 
 .vendor-dashboard__range-option {
-  min-height: 36px;
+  min-height: 44px;
   padding: 0 16px;
   border: 0;
   border-radius: var(--radius-full);
@@ -218,7 +218,7 @@
 
 .vendor-dashboard__link {
   display: inline-flex;
-  min-height: 32px;
+  min-height: 44px;
   align-items: center;
   gap: 6px;
   color: var(--color-accent-hover);
