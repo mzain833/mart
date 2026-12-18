@@ -6,8 +6,11 @@ import {
   Package,
   Power,
   PowerOff,
+  ShieldCheck,
 } from "lucide-react";
 import { Link } from "react-router-dom";
+
+import { StatusBadge } from "../../../components/ui";
 
 const formatCurrency = (value = 0) =>
   new Intl.NumberFormat("en-PK", {
@@ -30,11 +33,18 @@ const getStockStatus = (value) => {
   return { label: "In stock", className: "available" };
 };
 
+const getApprovalStatus = (product) =>
+  product?.approvalStatus || "approved";
+
+const hasPendingRevision = (product) =>
+  product?.pendingRevision?.status === "pending";
+
 const AdminProductTable = ({
   products = [],
   isLoading,
   actionLoading,
   onToggleStatus,
+  onReviewApproval,
 }) => {
   if (isLoading && products.length === 0) {
     return (
@@ -66,6 +76,7 @@ const AdminProductTable = ({
             <th>Price</th>
             <th>Inventory</th>
             <th>Status</th>
+            <th>Approval</th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -74,6 +85,10 @@ const AdminProductTable = ({
           {products.map((product) => {
             const stock = getStockStatus(product.stock);
             const isUpdating = actionLoading === product._id;
+            const approvalStatus = getApprovalStatus(product);
+            const revisionPending = hasPendingRevision(product);
+            const canReviewApproval =
+              approvalStatus === "pending" || revisionPending;
 
             return (
               <tr key={product._id}>
@@ -131,7 +146,47 @@ const AdminProductTable = ({
                 </td>
 
                 <td>
+                  <div className="admin-products__approval">
+                    <StatusBadge status={approvalStatus} size="sm" />
+
+                    {revisionPending && (
+                      <span
+                        className="admin-products__approval-revision"
+                        title={
+                          product.pendingRevision?.name
+                            ? `Proposed: ${product.pendingRevision.name}`
+                            : undefined
+                        }
+                      >
+                        Revision awaiting review
+                      </span>
+                    )}
+
+                    {approvalStatus === "rejected" &&
+                      product.reviewReason && (
+                        <span
+                          className="admin-products__approval-reason"
+                          title={product.reviewReason}
+                        >
+                          {product.reviewReason}
+                        </span>
+                      )}
+                  </div>
+                </td>
+
+                <td>
                   <div className="admin-products__actions">
+                    {canReviewApproval && (
+                      <button
+                        type="button"
+                        className="admin-products__action admin-products__action--review"
+                        onClick={() => onReviewApproval?.(product)}
+                      >
+                        <ShieldCheck size={15} />
+                        <span>Review</span>
+                      </button>
+                    )}
+
                     <Link
                       to={`/admin/products/${product._id}/edit`}
                       className="admin-products__edit"

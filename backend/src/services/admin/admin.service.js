@@ -303,7 +303,17 @@ const getAdminProducts = async (query = {}) => {
     filter.isActive = false;
   }
 
-  if (approvalStatus !== "all") {
+  if (approvalStatus === "pending") {
+    filter.$and = [
+      ...(filter.$and || []),
+      {
+        $or: [
+          { approvalStatus: "pending" },
+          { "pendingRevision.status": "pending" },
+        ],
+      },
+    ];
+  } else if (approvalStatus !== "all") {
     filter.approvalStatus = approvalStatus;
   }
 

@@ -168,7 +168,7 @@
 
 .admin-products__filters {
   display: grid;
-  grid-template-columns: minmax(220px, 1.7fr) repeat(4, minmax(135px, 1fr));
+  grid-template-columns: minmax(200px, 1.7fr) repeat(5, minmax(0, 1fr));
   gap: 11px;
   padding: 19px 22px;
   border-bottom: 1px solid #eef0f4;
@@ -744,4 +744,111 @@
 .admin-products__table td:last-child {
   min-width: 170px;
   white-space: nowrap;
+}
+
+/* ---------- Product approval (Slice 9) ---------- */
+
+.admin-products__approval {
+  display: flex;
+  max-width: 200px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 5px;
+}
+
+.admin-products__approval-revision {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border: 1px solid #f3dfae;
+  border-radius: 999px;
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.admin-products__approval-reason {
+  max-width: 200px;
+  overflow: hidden;
+  color: var(--status-danger-fg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-products__actions .admin-products__action--review {
+  border-color: #f3dfae;
+  background: var(--status-pending-bg);
+  color: var(--status-pending-fg);
+}
+
+.admin-products__actions .admin-products__action--review:hover {
+  border-color: #e8cd92;
+  background: #fbe9c4;
+}
+
+/* ---------- Touch targets and motion (Slice 9) ---------- */
+
+.admin-products__back {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.admin-products__refresh,
+.admin-products__add {
+  min-height: 44px;
+}
+
+.admin-products__search {
+  min-height: 46px;
+}
+
+.admin-products__search input {
+  min-height: 44px;
+}
+
+.admin-products__filters select {
+  min-height: 46px;
+}
+
+.admin-products__pagination button {
+  width: 44px;
+  height: 44px;
+}
+
+.admin-products__actions .admin-products__edit,
+.admin-products__actions .admin-products__action {
+  min-height: 44px;
+  height: auto;
+  padding: 0 12px;
+}
+
+.admin-products__error {
+  flex-wrap: wrap;
+}
+
+.admin-products__error button {
+  min-height: 44px;
+  padding: 0 10px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-products *,
+  .admin-products *::before,
+  .admin-products *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+
+  .admin-products .is-spinning {
+    animation: none !important;
+  }
 }

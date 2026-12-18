@@ -77,6 +77,15 @@ const adminProductService = {
 
     return response.data.data.product;
   },
+
+  async updateProductApproval(productId, payload) {
+    const response = await apiClient.patch(
+      `/admin/products/${productId}/approval`,
+      payload
+    );
+
+    return response.data.data.product ?? response.data.data;
+  },
 };
 
 export default adminProductService;

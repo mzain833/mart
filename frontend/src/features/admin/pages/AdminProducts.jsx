@@ -12,14 +12,17 @@ import {
   SlidersHorizontal,
 } from "lucide-react";
 
+import { useState } from "react";
 import { Link } from "react-router-dom";
 
 import useAdminProducts from "../hooks/useAdminProducts";
 import AdminProductTable from "../components/AdminProductTable";
+import ProductApprovalDialog from "../components/ProductApprovalDialog";
 
 import "./admin-products.css";
 
 const AdminProducts = () => {
+  const [approvalProduct, setApprovalProduct] = useState(null);
   const {
     products,
     categories,
@@ -176,6 +179,19 @@ const AdminProducts = () => {
             </select>
 
             <select
+              value={filters.approvalStatus}
+              onChange={(event) =>
+                updateFilter("approvalStatus", event.target.value)
+              }
+              aria-label="Filter by approval status"
+            >
+              <option value="all">All approval statuses</option>
+              <option value="pending">Awaiting approval</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+            </select>
+
+            <select
               value={filters.sort}
               onChange={(event) =>
                 updateFilter("sort", event.target.value)
@@ -207,6 +223,7 @@ const AdminProducts = () => {
             isLoading={isLoading}
             actionLoading={actionLoading}
             onToggleStatus={toggleProductStatus}
+            onReviewApproval={setApprovalProduct}
           />
 
           <footer className="admin-products__pagination">
@@ -251,6 +268,16 @@ const AdminProducts = () => {
           <span>NexaMart secure product management workspace</span>
         </footer>
       </div>
+
+      {approvalProduct && (
+        <ProductApprovalDialog
+          key={approvalProduct._id}
+          isOpen
+          product={approvalProduct}
+          onClose={() => setApprovalProduct(null)}
+          onUpdated={refreshProducts}
+        />
+      )}
     </main>
   );
 };

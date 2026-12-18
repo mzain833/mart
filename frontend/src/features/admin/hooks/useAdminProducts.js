@@ -10,6 +10,7 @@ const INITIAL_FILTERS = {
   search: "",
   category: "",
   status: "all",
+  approvalStatus: "all",
   stockStatus: "all",
   sort: "newest",
   page: 1,

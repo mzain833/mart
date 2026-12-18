@@ -382,6 +382,22 @@ test("admin approval makes the product public and controls revisions", async () 
 
   assert.ok(product, "The pending product must exist.");
 
+  const pendingListPath = `/api/v1/admin/products?approvalStatus=pending&search=${encodeURIComponent(product.name)}`;
+  const pendingBeforeApproval = await readJson(
+    await sendRequest({
+      path: pendingListPath,
+      user: users.admin,
+    })
+  );
+
+  assert.equal(pendingBeforeApproval.response.status, 200);
+  assert.ok(
+    pendingBeforeApproval.body.data.products.some(
+      (entry) => entry._id === product._id.toString()
+    ),
+    "Initial pending products must appear in the awaiting approval filter."
+  );
+
   const approvalResponse = await readJson(
     await sendRequest({
       path: `/api/v1/admin/products/${product._id}/approval`,
@@ -432,6 +448,24 @@ test("admin approval makes the product public and controls revisions", async () 
     "The live product name must not change before approval."
   );
 
+  const pendingRevisionList = await readJson(
+    await sendRequest({
+      path: pendingListPath,
+      user: users.admin,
+    })
+  );
+
+  assert.equal(pendingRevisionList.response.status, 200);
+  assert.ok(
+    pendingRevisionList.body.data.products.some(
+      (entry) =>
+        entry._id === product._id.toString() &&
+        entry.approvalStatus === "approved" &&
+        entry.pendingRevision?.status === "pending"
+    ),
+    "Approved products with a pending revision must appear in the awaiting approval filter."
+  );
+
   const revisionApproval = await readJson(
     await sendRequest({
       path: `/api/v1/admin/products/${product._id}/approval`,
@@ -452,6 +486,22 @@ test("admin approval makes the product public and controls revisions", async () 
   assert.equal(
     revisionApproval.body.data.product.pendingRevision,
     null
+  );
+
+  const pendingAfterRevisionApproval = await readJson(
+    await sendRequest({
+      path: pendingListPath,
+      user: users.admin,
+    })
+  );
+
+  assert.equal(pendingAfterRevisionApproval.response.status, 200);
+  assert.equal(
+    pendingAfterRevisionApproval.body.data.products.some(
+      (entry) => entry._id === product._id.toString()
+    ),
+    false,
+    "Approved products without pending revisions must leave the awaiting approval filter."
   );
 
   const oldSlugResponse = await sendRequest({
