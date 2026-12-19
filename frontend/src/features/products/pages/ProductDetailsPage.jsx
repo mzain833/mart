@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useParams, useNavigate  } from "react-router-dom";
 import {
   ArrowLeft,
@@ -17,6 +17,7 @@ import {
   formatPrice,
   getDiscountPercentage,
 } from "../utils/productUtils";
+import ProductReviews from "../../reviews/components/ProductReviews";
 
 import "../products.css";
 
@@ -30,10 +31,27 @@ export default function ProductDetailsPage() {
   const addToCart = useShopStore((state) => state.addToCart);
   const toggleWishlist = useShopStore((state) => state.toggleWishlist);
   const wishlistItems = useShopStore((state) => state.wishlistItems);
-const navigate = useNavigate();
+  const navigate = useNavigate();
   const isWishlisted = product
     ? wishlistItems.includes(product.id)
     : false;
+
+  const handleReviewSummaryChange = useCallback(
+    (summary) => {
+      if (!summary) return;
+
+      setProduct((current) =>
+        current
+          ? {
+              ...current,
+              rating: Number(summary.average ?? 0),
+              reviewCount: Number(summary.count ?? 0),
+            }
+          : current
+      );
+    },
+    []
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -133,10 +151,25 @@ const navigate = useNavigate();
 
             <div className="details-rating">
               <Star size={17} fill="currentColor" />
-            <strong>{Number(product.rating ?? 0).toFixed(1)}</strong>
-              <span>
-                ({product.reviewCount} customer reviews)
-              </span>
+
+              {Number(product.reviewCount ?? 0) > 0 ? (
+                <>
+                  <strong>
+                    {Number(product.rating ?? 0).toFixed(1)}
+                  </strong>
+                  <span>
+                    ({product.reviewCount} verified{" "}
+                    {Number(product.reviewCount) === 1
+                      ? "review"
+                      : "reviews"})
+                  </span>
+                  <a href="#reviews" className="details-rating__link">
+                    Read reviews
+                  </a>
+                </>
+              ) : (
+                <span>No customer reviews yet</span>
+              )}
             </div>
 
             <div className="details-price">
@@ -240,6 +273,13 @@ const navigate = useNavigate();
 
           </div>
         </div>
+
+        <ProductReviews
+          key={product.slug}
+          slug={product.slug}
+          productName={product.name}
+          onSummaryChange={handleReviewSummaryChange}
+        />
       </section>
     </MainLayout>
   );

@@ -67,6 +67,19 @@ const userSchema = new mongoose.Schema(
       type: Date,
       select: false,
     },
+    passwordResetTokenHash: {
+      type: String,
+      select: false,
+    },
+    passwordResetExpiresAt: {
+      type: Date,
+      select: false,
+    },
+    tokenVersion: {
+      type: Number,
+      default: 0,
+      select: false,
+    },
   },
   {
     timestamps: true,
@@ -85,6 +98,11 @@ userSchema.index(
 
 userSchema.index(
   { emailVerificationTokenHash: 1 },
+  { sparse: true }
+);
+
+userSchema.index(
+  { passwordResetTokenHash: 1 },
   { sparse: true }
 );
 

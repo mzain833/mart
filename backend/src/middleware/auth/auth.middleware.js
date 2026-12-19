@@ -35,7 +35,7 @@ const authenticate = async (req, res, next) => {
     }
 
     const user = await User.findById(payload.sub).select(
-      "_id fullName email phone role vendorId isActive createdAt updatedAt"
+      "_id fullName email phone role vendorId isActive createdAt updatedAt +tokenVersion"
     );
 
     if (!user || !user.isActive) {
@@ -44,6 +44,19 @@ const authenticate = async (req, res, next) => {
         "Your session is no longer valid."
       );
     }
+
+    if (
+      Number(payload.tv ?? 0) !==
+      Number(user.tokenVersion ?? 0)
+    ) {
+      throw new ApiError(
+        HTTP_STATUS.UNAUTHORIZED,
+        "Your session is no longer valid."
+      );
+    }
+
+    // Internal session version must never leak through req.user responses.
+    user.tokenVersion = undefined;
 
     req.user = user;
 

@@ -50,7 +50,7 @@ const getMyOrders = async (req, res, next) => {
 
 const getMyOrderById = async (req, res, next) => {
   try {
-    const order = await orderService.getCustomerOrderById(
+    const result = await orderService.getCustomerOrderById(
       req.params.orderId,
       req.user._id
     );
@@ -58,7 +58,7 @@ const getMyOrderById = async (req, res, next) => {
     return res.status(HTTP_STATUS.OK).json(
       new ApiResponse(
         HTTP_STATUS.OK,
-        { order },
+        result,
         "Order retrieved successfully."
       )
     );

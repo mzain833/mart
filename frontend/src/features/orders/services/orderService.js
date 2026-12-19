@@ -14,7 +14,12 @@ const getMyOrderById = async (orderId) => {
     `/orders/my-orders/${encodeURIComponent(orderId)}`
   );
 
-  return getResponseData(response)?.order ?? null;
+  const data = getResponseData(response);
+
+  return {
+    order: data?.order ?? null,
+    returns: Array.isArray(data?.returns) ? data.returns : [],
+  };
 };
 
 const getGuestOrderConfirmation = async (orderId, accessToken) => {
@@ -82,6 +87,27 @@ const cancelOrder = async (orderId, reason) => {
   return getResponseData(response)?.order ?? null;
 };
 
+const requestItemReturn = async (orderId, itemId, reason) => {
+  const response = await apiClient.post(
+    `/orders/my-orders/${encodeURIComponent(
+      orderId
+    )}/items/${encodeURIComponent(itemId)}/return`,
+    { reason }
+  );
+
+  return getResponseData(response)?.request ?? null;
+};
+
+const cancelReturnRequest = async (returnId) => {
+  const response = await apiClient.patch(
+    `/orders/my-orders/returns/${encodeURIComponent(
+      returnId
+    )}/cancel`
+  );
+
+  return getResponseData(response)?.request ?? null;
+};
+
 const getShippingQuote = async (address, { signal } = {}) => {
   const response = await apiClient.post(
     "/shipping/quote",
@@ -102,6 +128,8 @@ const orderService = {
   getMyOrderById,
   getGuestOrderConfirmation,
   cancelOrder,
+  requestItemReturn,
+  cancelReturnRequest,
   getShippingQuote,
 };
 

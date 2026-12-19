@@ -32,7 +32,8 @@ const requestContext = (req, res, next) => {
     logger.info("http.request.completed", {
       requestId: req.id,
       method: req.method,
-      path: req.originalUrl,
+      // Never log query strings; URLs can contain recovery or session tokens.
+      path: req.originalUrl?.split("?")[0],
       statusCode: res.statusCode,
       durationMs: Math.round(durationMs * 100) / 100,
     });

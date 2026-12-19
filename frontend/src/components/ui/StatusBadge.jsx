@@ -1,4 +1,4 @@
-import "./status-badge.css";
+﻿import "./status-badge.css";
 
 const STATUS_CONFIG = {
   // Pending / in-flight
@@ -15,6 +15,7 @@ const STATUS_CONFIG = {
   available: { tone: "success", label: "Available" },
   paid: { tone: "success", label: "Paid" },
   sale: { tone: "success", label: "Sale" },
+  published: { tone: "success", label: "Published" },
 
   // Informational
   confirmed: { tone: "info", label: "Confirmed" },
@@ -23,6 +24,11 @@ const STATUS_CONFIG = {
     tone: "info",
     half: true,
     label: "Partially Delivered",
+  },
+  partially_refunded: {
+    tone: "info",
+    half: true,
+    label: "Partially Refunded",
   },
 
   // Danger
@@ -35,6 +41,7 @@ const STATUS_CONFIG = {
   // Neutral
   suspended: { tone: "neutral", label: "Suspended" },
   inactive: { tone: "neutral", label: "Inactive" },
+  hidden: { tone: "neutral", label: "Hidden" },
   draft: { tone: "neutral", label: "Draft" },
   refunded: { tone: "neutral", label: "Refunded" },
 };

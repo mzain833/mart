@@ -12,6 +12,7 @@ import {
   serializeOrderItem,
   summarizeOrderItems,
 } from "../order/order-fulfillment.service.js";
+import refundService from "../order/refund.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
@@ -310,6 +311,9 @@ const getVendorOrderById = async (vendorId, orderId) => {
   return {
     order: serializeVendorOrder(order, orderItems),
     itemSummary: summarizeOrderItems(orderItems),
+    returns: await refundService.getReturnsForOrder(order._id, {
+      vendorId,
+    }),
   };
 };
 

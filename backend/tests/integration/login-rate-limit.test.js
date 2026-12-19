@@ -113,8 +113,8 @@ before(async () => {
 });
 
 beforeEach(async () => {
-  // Every test starts with fresh shared buckets regardless of order.
-  await LoginRateLimit.deleteMany({});
+  // Every test starts with fresh shared login buckets regardless of order.
+  await LoginRateLimit.deleteMany({ key: /^login:/ });
 });
 
 after(async () => {
@@ -122,7 +122,7 @@ after(async () => {
     await Promise.all(
       createdUserIds.map((id) => User.deleteOne({ _id: id }))
     );
-    await LoginRateLimit.deleteMany({});
+    await LoginRateLimit.deleteMany({ key: /^login:/ });
   } finally {
     if (server) {
       await new Promise((resolve) => server.close(resolve));

@@ -420,3 +420,68 @@
     background-color: var(--color-accent-soft);
   }
 }
+
+/* Read-only returns visibility for vendors */
+.vendor-order-details__returns-card {
+  margin-top: 18px;
+}
+
+.vendor-order-details__returns-list {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vendor-order-details__return-item {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--color-border);
+}
+
+.vendor-order-details__return-item:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.vendor-order-details__return-item > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vendor-order-details__return-item strong {
+  color: var(--color-text-primary);
+  font-size: 13px;
+}
+
+.vendor-order-details__return-item span,
+.vendor-order-details__return-item p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.vendor-order-details__return-meta {
+  display: grid;
+  justify-items: end;
+  gap: 6px;
+  flex-shrink: 0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .vendor-order-details__return-item {
+    flex-direction: column;
+  }
+
+  .vendor-order-details__return-meta {
+    justify-items: start;
+  }
+}

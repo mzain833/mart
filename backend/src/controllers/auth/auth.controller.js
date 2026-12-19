@@ -61,6 +61,42 @@ const resendVerification = async (req, res, next) => {
   }
 };
 
+const forgotPassword = async (req, res, next) => {
+  try {
+    await authService.requestPasswordReset(req.body.email);
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        null,
+        "If an account exists for that email address, a password reset link has been sent."
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+const resetPassword = async (req, res, next) => {
+  try {
+    await authService.resetPassword(req.body);
+
+    const options = getCookieOptions();
+    delete options.maxAge;
+    res.clearCookie(COOKIE_NAME, options);
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        null,
+        "Password reset successfully. Please sign in with your new password."
+      )
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
 const login = async (req, res, next) => {
   try {
     const { user, token } = await authService.login(req.body);
@@ -98,6 +134,8 @@ const authController = {
   register,
   verifyEmail,
   resendVerification,
+  forgotPassword,
+  resetPassword,
   login,
   logout,
 };

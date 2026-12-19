@@ -59,6 +59,7 @@ const PAYMENT_LABELS = {
   paid: "Paid",
   pending: "Pending",
   failed: "Failed",
+  partially_refunded: "Partially Refunded",
   refunded: "Refunded",
 };
 

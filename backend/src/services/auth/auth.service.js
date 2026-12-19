@@ -6,6 +6,7 @@ import bcrypt from "bcryptjs";
 import User from "../../models/user/User.model.js";
 import emailService from "../email/email.service.js";
 import ApiError from "../../utils/ApiError.js";
+import logger from "../../utils/logger.js";
 import { HTTP_STATUS } from "../../constants/index.js";
 
 const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
@@ -17,9 +18,22 @@ const INVALID_CREDENTIALS_MESSAGE =
   "Invalid email address or password.";
 
 const VERIFICATION_EXPIRY_MS = 30 * 60 * 1000;
+const PASSWORD_RESET_EXPIRY_MS = 30 * 60 * 1000;
+// bcrypt only hashes the first 72 UTF-8 bytes; reject longer passwords so
+// trailing characters can never silently collide.
+const PASSWORD_MAX_BYTES = 72;
+
+const INVALID_PASSWORD_RESET_MESSAGE =
+  "Password reset link is invalid or has expired.";
 
 const normalizeEmail = (email) =>
   email.trim().toLowerCase();
+
+const hashToken = (token) =>
+  crypto
+    .createHash("sha256")
+    .update(token)
+    .digest("hex");
 
 const generateToken = (user) => {
   if (!process.env.JWT_SECRET) {
@@ -30,6 +44,7 @@ const generateToken = (user) => {
     {
       sub: user._id.toString(),
       role: user.role,
+      tv: Number.isInteger(user.tokenVersion) ? user.tokenVersion : 0,
     },
     process.env.JWT_SECRET,
     {
@@ -46,6 +61,9 @@ const sanitizeUser = (user) => {
   delete userData.password;
   delete userData.emailVerificationTokenHash;
   delete userData.emailVerificationExpiresAt;
+  delete userData.passwordResetTokenHash;
+  delete userData.passwordResetExpiresAt;
+  delete userData.tokenVersion;
 
   return userData;
 };
@@ -55,10 +73,7 @@ const createVerificationToken = () => {
 
   return {
     token,
-    tokenHash: crypto
-      .createHash("sha256")
-      .update(token)
-      .digest("hex"),
+    tokenHash: hashToken(token),
     expiresAt: new Date(Date.now() + VERIFICATION_EXPIRY_MS),
   };
 };
@@ -159,10 +174,7 @@ const verifyEmail = async (token) => {
     );
   }
 
-  const tokenHash = crypto
-    .createHash("sha256")
-    .update(token)
-    .digest("hex");
+  const tokenHash = hashToken(token);
 
   const user = await User.findOne({
     emailVerificationTokenHash: tokenHash,
@@ -213,12 +225,162 @@ const resendVerification = async (email) => {
   await sendVerification(user);
 };
 
+const createPasswordResetToken = () => {
+  const token = crypto.randomBytes(32).toString("hex");
+
+  return {
+    token,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + PASSWORD_RESET_EXPIRY_MS),
+  };
+};
+
+const requestPasswordReset = async (email) => {
+  const normalizedEmail = normalizeEmail(email);
+
+  const user = await User.findOne({
+    email: normalizedEmail,
+    isActive: true,
+  });
+
+  if (!user) {
+    return;
+  }
+
+  const { token, tokenHash, expiresAt } =
+    createPasswordResetToken();
+
+  const result = await User.updateOne(
+    { _id: user._id, isActive: true },
+    {
+      $set: {
+        passwordResetTokenHash: tokenHash,
+        passwordResetExpiresAt: expiresAt,
+      },
+    }
+  );
+
+  if (result.matchedCount !== 1) {
+    return;
+  }
+
+  const resetUrl = new URL(
+    "/reset-password",
+    process.env.CLIENT_URL
+  );
+
+  resetUrl.searchParams.set("token", token);
+
+  // Dispatch without blocking the response so the endpoint's timing does not
+  // reveal whether an account exists for the submitted email address.
+  Promise.resolve()
+    .then(() =>
+      emailService.sendPasswordResetEmail({
+        email: user.email,
+        fullName: user.fullName,
+        resetUrl: resetUrl.toString(),
+      })
+    )
+    .catch((error) => {
+      logger.error("Unable to send password reset email.", {
+        userId: user._id.toString(),
+        error,
+      });
+    });
+};
+
+const resetPassword = async ({ token, password }) => {
+  if (
+    typeof token !== "string" ||
+    !/^[a-f0-9]{64}$/i.test(token)
+  ) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      INVALID_PASSWORD_RESET_MESSAGE
+    );
+  }
+
+  if (
+    typeof password !== "string" ||
+    password.length < 8 ||
+    password.length > 128 ||
+    Buffer.byteLength(password, "utf8") > PASSWORD_MAX_BYTES
+  ) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Password must contain between 8 and 128 characters."
+    );
+  }
+
+  const now = new Date();
+  const tokenHash = hashToken(token);
+
+  // Reject unknown/expired tokens before hashing the password so unauthenticated
+  // traffic cannot force expensive bcrypt work. The atomic update below still
+  // enforces single-use consumption under concurrent requests.
+  const candidate = await User.findOne({
+    passwordResetTokenHash: tokenHash,
+    passwordResetExpiresAt: { $gt: now },
+    isActive: true,
+  })
+    .select("_id")
+    .lean();
+
+  if (!candidate) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      INVALID_PASSWORD_RESET_MESSAGE
+    );
+  }
+
+  const passwordHash = await bcrypt.hash(password, 12);
+
+  // Consume the token, change the password and bump the session version in a
+  // single atomic write. Concurrent requests with the same link cannot both
+  // succeed, and all previously issued access tokens are invalidated.
+  const user = await User.findOneAndUpdate(
+    {
+      _id: candidate._id,
+      passwordResetTokenHash: tokenHash,
+      passwordResetExpiresAt: { $gt: now },
+      isActive: true,
+    },
+    {
+      $set: {
+        password: passwordHash,
+        emailVerified: true,
+      },
+      $unset: {
+        passwordResetTokenHash: "",
+        passwordResetExpiresAt: "",
+        emailVerificationTokenHash: "",
+        emailVerificationExpiresAt: "",
+      },
+      $inc: {
+        tokenVersion: 1,
+      },
+    },
+    {
+      returnDocument: "after",
+    }
+  ).select("_id");
+
+  if (!user) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      INVALID_PASSWORD_RESET_MESSAGE
+    );
+  }
+
+  return true;
+};
+
 const login = async ({ email, password }) => {
   const normalizedEmail = normalizeEmail(email);
 
   const user = await User.findOne({
     email: normalizedEmail,
-  }).select("+password");
+  }).select("+password +tokenVersion");
 
   const passwordMatches = user
     ? await user.comparePassword(password)
@@ -284,6 +446,8 @@ const authService = {
   register,
   verifyEmail,
   resendVerification,
+  requestPasswordReset,
+  resetPassword,
   login,
   updateProfile,
 };

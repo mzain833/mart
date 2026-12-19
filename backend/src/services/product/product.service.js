@@ -18,8 +18,14 @@ const SORT_OPTIONS = Object.freeze({
   newest: { createdAt: -1, _id: -1 },
   price_asc: { price: 1, _id: 1 },
   price_desc: { price: -1, _id: 1 },
-  rating: { rating: -1, _id: -1 },
-  popular: { bestSeller: -1, reviewCount: -1, _id: -1 },
+  rating: { reviewScore: -1, reviewCount: -1, _id: -1 },
+  popular: {
+    reviewScore: -1,
+    reviewCount: -1,
+    bestSeller: -1,
+    createdAt: -1,
+    _id: -1,
+  },
 });
 
 const throwBadRequest = (message) => {
@@ -55,6 +61,37 @@ const parseBoolean = (value, field) => {
   if (value === "false" || value === false) return false;
 
   throwBadRequest(`${field} must be true or false.`);
+};
+
+const parseMinRating = (value) => {
+  const parsed = Number(value);
+
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 5) {
+    throwBadRequest(
+      "Minimum rating must be a number between 0 and 5."
+    );
+  }
+
+  return parsed;
+};
+
+// Public catalog reads only expose real review statistics. Products created
+// before the review system (or with seeded demo ratings) report zero until
+// they receive verified customer reviews.
+const normalizePublicProduct = (product) => {
+  if (!product) return product;
+
+  const synced = Boolean(product.reviewStatsSyncedAt);
+  const { reviewStatsSyncedAt, ...rest } = product;
+
+  return {
+    ...rest,
+    rating: synced ? Number(product.rating || 0) : 0,
+    reviewCount: synced ? Number(product.reviewCount || 0) : 0,
+    reviewScore: synced
+      ? Number(product.reviewScore || 0)
+      : 0,
+  };
 };
 
 const handleDatabaseError = (error) => {
@@ -178,6 +215,7 @@ const normalizeProductQuery = (query = {}) => {
     "inStock",
     "minPrice",
     "maxPrice",
+    "minRating",
   ]);
 
   for (const field of Object.keys(query)) {
@@ -270,6 +308,10 @@ const normalizeProductQuery = (query = {}) => {
         : parseBoolean(query.inStock, "inStock"),
     minPrice,
     maxPrice,
+    minRating:
+      query.minRating === undefined
+        ? undefined
+        : parseMinRating(query.minRating),
   };
 };
 
@@ -287,6 +329,7 @@ const getProducts = async (query) => {
     inStock,
     minPrice,
     maxPrice,
+    minRating,
   } = filters;
 
   const filter = { isActive: true };
@@ -335,9 +378,13 @@ const getProducts = async (query) => {
   if (inStock === true) filter.stock = { $gt: 0 };
   if (inStock === false) filter.stock = 0;
 
+  if (minRating !== undefined && minRating > 0) {
+    filter.reviewStatsSyncedAt = { $ne: null };
+    filter.rating = { $gte: minRating };
+  }
+
   if (minPrice !== undefined || maxPrice !== undefined) {
     filter.price = {};
-
     if (minPrice !== undefined) {
       filter.price.$gte = minPrice;
     }
@@ -363,7 +410,7 @@ const getProducts = async (query) => {
   ]);
 
   return {
-    products,
+    products: products.map(normalizePublicProduct),
     pagination: {
       page,
       limit,
@@ -392,7 +439,7 @@ const getProductBySlug = async (slug) => {
     );
   }
 
-  return product;
+  return normalizePublicProduct(product);
 };
 
 const getCategories = async () => {
@@ -534,5 +581,9 @@ const productService = {
   deleteProduct,
 };
 
-export { handleDatabaseError, resolveCategory };
+export {
+  applyPublicVisibility,
+  handleDatabaseError,
+  resolveCategory,
+};
 export default productService;

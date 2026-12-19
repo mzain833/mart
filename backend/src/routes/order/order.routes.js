@@ -2,6 +2,7 @@
 import { Router } from "express";
 
 import orderController from "../../controllers/order/order.controller.js";
+import returnController from "../../controllers/order/return.controller.js";
 
 import authenticate from "../../middleware/auth/auth.middleware.js";
 import optionalAuthenticate from "../../middleware/auth/optional-auth.middleware.js";
@@ -15,6 +16,7 @@ import {
   cancelOrderSchema,
   guestOrderConfirmationSchema,
 } from "../../validators/order/order.validator.js";
+import { createReturnRequestSchema } from "../../validators/order/return.validator.js";
 
 const router = Router();
 
@@ -67,6 +69,20 @@ router.patch(
   authenticate,
   validate(cancelOrderSchema),
   orderController.cancelOrder
+);
+
+// Return requests (delivered items only)
+router.post(
+  "/my-orders/:orderId/items/:itemId/return",
+  authenticate,
+  validate(createReturnRequestSchema),
+  returnController.createReturnRequest
+);
+
+router.patch(
+  "/my-orders/returns/:returnId/cancel",
+  authenticate,
+  returnController.cancelReturnRequest
 );
 
 export default router;

@@ -1,4 +1,4 @@
-
+﻿
 /* =========================================
    NEXAMART — PRODUCT CATALOG
 ========================================= */
@@ -652,6 +652,20 @@
 .details-rating span {
   color: var(--color-text-muted);
   font-size: 11px;
+}
+
+.details-rating__link {
+  margin-left: 4px;
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--color-accent);
+  text-underline-offset: 3px;
+}
+
+.details-rating__link:hover {
+  color: var(--color-accent-hover);
 }
 
 .details-price {

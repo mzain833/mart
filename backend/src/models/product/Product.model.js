@@ -235,6 +235,20 @@ const productSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    // Bayesian weighted score from published verified reviews. Drives
+    // automatic catalog ranking; 0 until a real review is published.
+    reviewScore: {
+      type: Number,
+      default: 0,
+      min: 0,
+      max: 5,
+    },
+    // Set only when stats are computed from real Review documents. Legacy
+    // seed rating/reviewCount values are ignored until this is populated.
+    reviewStatsSyncedAt: {
+      type: Date,
+      default: null,
+    },
     badge: {
       type: String,
       default: null,
@@ -291,6 +305,7 @@ productSchema.index(
 );
 
 productSchema.index({ isActive: 1, createdAt: -1 });
+productSchema.index({ reviewScore: -1, reviewCount: -1 });
 productSchema.index({ approvalStatus: 1, isActive: 1 });
 productSchema.index({ vendorId: 1, isActive: 1, approvalStatus: 1 });
 productSchema.index({ name: "text", description: "text" });

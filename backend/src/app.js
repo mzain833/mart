@@ -15,6 +15,7 @@ import customerShippingRoutes from "./routes/shipping/customer-shipping.routes.j
 import vendorRoutes from "./routes/vendor/vendor.routes.js";
 import vendorSelfRoutes from "./routes/vendor/vendor-self.routes.js";
 import adminVendorRoutes from "./routes/vendor/admin-vendor.routes.js";
+import reviewRoutes from "./routes/review/review.routes.js";
 import noSqlInjectionProtection from "./middleware/security/no-sql-injection.middleware.js";
 import MongoRateLimitStore from "./middleware/security/mongo-rate-limit.store.js";
 import requestContext from "./middleware/request-context.middleware.js";
@@ -59,6 +60,18 @@ app.use(express.urlencoded({ extended: true, limit: "10kb" }));
 app.use(cookieParser());
 app.use(requestContext);
 app.use(noSqlInjectionProtection);
+
+// Authentication responses can contain session or recovery data. Never let
+// browsers or shared proxies cache them.
+app.use("/api/v1/auth", (req, res, next) => {
+  res.setHeader(
+    "Cache-Control",
+    "no-store, no-cache, must-revalidate, private"
+  );
+  res.setHeader("Pragma", "no-cache");
+  res.setHeader("Expires", "0");
+  next();
+});
 
 // Global API rate limiting
 const apiLimiter = rateLimit({
@@ -157,8 +170,138 @@ app.post(
   loginIdentityLimiter
 );
 
+// Password reset requests are rate limited per IP and per email+IP pair so
+// the endpoint cannot be used to flood inboxes or enumerate accounts.
+const PASSWORD_RESET_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const PASSWORD_RESET_IDENTITY_LIMIT = 3;
+const PASSWORD_RESET_IP_LIMIT = 20;
+const PASSWORD_RESET_RATE_LIMIT_MESSAGE =
+  "Too many password reset requests. Please try again later.";
+
+const getPasswordResetIdentityKey = (req) => {
+  const email = req.body?.email;
+
+  return typeof email === "string"
+    ? email.trim().toLowerCase()
+    : "";
+};
+
+const passwordResetIpLimiter = rateLimit({
+  windowMs: PASSWORD_RESET_RATE_LIMIT_WINDOW_MS,
+  limit: PASSWORD_RESET_IP_LIMIT,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  store: new MongoRateLimitStore(),
+  keyGenerator: (req) =>
+    `forgot-password:ip:${getLoginClientKey(req)}`,
+  message: {
+    success: false,
+    message: PASSWORD_RESET_RATE_LIMIT_MESSAGE,
+  },
+});
+
+const passwordResetIdentityLimiter = rateLimit({
+  windowMs: PASSWORD_RESET_RATE_LIMIT_WINDOW_MS,
+  limit: PASSWORD_RESET_IDENTITY_LIMIT,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  store: new MongoRateLimitStore(),
+  keyGenerator: (req) =>
+    `forgot-password:identity:${getLoginClientKey(req)}:${
+      getPasswordResetIdentityKey(req) || "anonymous"
+    }`,
+  message: {
+    success: false,
+    message: PASSWORD_RESET_RATE_LIMIT_MESSAGE,
+  },
+});
+
+app.post(
+  "/api/v1/auth/forgot-password",
+  passwordResetIpLimiter,
+  passwordResetIdentityLimiter
+);
+
+// Reset submissions perform password hashing and token state changes, so
+// throttle them per IP to prevent brute force and CPU exhaustion.
+const RESET_PASSWORD_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RESET_PASSWORD_IP_LIMIT = 20;
+const RESET_PASSWORD_RATE_LIMIT_MESSAGE =
+  "Too many password reset attempts. Please try again later.";
+
+const resetPasswordIpLimiter = rateLimit({
+  windowMs: RESET_PASSWORD_RATE_LIMIT_WINDOW_MS,
+  limit: RESET_PASSWORD_IP_LIMIT,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  store: new MongoRateLimitStore(),
+  keyGenerator: (req) =>
+    `reset-password:ip:${getLoginClientKey(req)}`,
+  message: {
+    success: false,
+    message: RESET_PASSWORD_RATE_LIMIT_MESSAGE,
+  },
+});
+
+app.post(
+  "/api/v1/auth/reset-password",
+  resetPasswordIpLimiter
+);
+
+// Return requests create records that admins review. Throttle submissions per
+// IP to stop request spam and order-owner enumeration attempts.
+const RETURN_REQUEST_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const RETURN_REQUEST_IP_LIMIT = 20;
+const RETURN_REQUEST_RATE_LIMIT_MESSAGE =
+  "Too many return requests. Please try again later.";
+
+const returnRequestIpLimiter = rateLimit({
+  windowMs: RETURN_REQUEST_RATE_LIMIT_WINDOW_MS,
+  limit: RETURN_REQUEST_IP_LIMIT,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  store: new MongoRateLimitStore(),
+  keyGenerator: (req) =>
+    `return-request:ip:${getLoginClientKey(req)}`,
+  message: {
+    success: false,
+    message: RETURN_REQUEST_RATE_LIMIT_MESSAGE,
+  },
+});
+
+app.post(
+  "/api/v1/orders/my-orders/:orderId/items/:itemId/return",
+  returnRequestIpLimiter
+);
+
+// Product review submissions are limited per IP to stop review spam.
+const REVIEW_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
+const REVIEW_IP_LIMIT = 10;
+const REVIEW_RATE_LIMIT_MESSAGE =
+  "Too many review submissions. Please try again later.";
+
+const reviewIpLimiter = rateLimit({
+  windowMs: REVIEW_RATE_LIMIT_WINDOW_MS,
+  limit: REVIEW_IP_LIMIT,
+  standardHeaders: "draft-7",
+  legacyHeaders: false,
+  store: new MongoRateLimitStore(),
+  keyGenerator: (req) =>
+    `review:ip:${getLoginClientKey(req)}`,
+  message: {
+    success: false,
+    message: REVIEW_RATE_LIMIT_MESSAGE,
+  },
+});
+
+app.post(
+  "/api/v1/products/:slug/reviews",
+  reviewIpLimiter
+);
+
 // API routes
 app.use("/api/v1/products", productRoutes);
+app.use("/api/v1/reviews", reviewRoutes);
 app.use("/api/v1/orders", orderRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/admin/vendors", adminVendorRoutes);

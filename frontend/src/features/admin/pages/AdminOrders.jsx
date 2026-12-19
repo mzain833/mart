@@ -40,6 +40,7 @@ const PAYMENT_STATUS_OPTIONS = [
   ["pending", "Pending"],
   ["paid", "Paid"],
   ["failed", "Failed"],
+  ["partially_refunded", "Partially Refunded"],
   ["refunded", "Refunded"],
 ];
 
@@ -76,6 +77,7 @@ const getPaymentLabel = (status) =>
     pending: "Pending",
     paid: "Paid",
     failed: "Failed",
+    partially_refunded: "Partially refunded",
     refunded: "Refunded",
   })[status] || status || "Unknown";
 

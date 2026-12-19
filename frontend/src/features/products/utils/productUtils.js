@@ -1,4 +1,4 @@
-
+﻿
 export function formatPrice(price) {
   return new Intl.NumberFormat("en-PK", {
     style: "currency",
@@ -76,16 +76,33 @@ export function sortProducts(products, sortBy = "featured") {
       return sorted.sort((a, b) => b.price - a.price);
 
     case "rating":
-      return sorted.sort((a, b) => b.rating - a.rating);
+      return sorted.sort(
+        (a, b) =>
+          Number(b.reviewScore ?? 0) -
+            Number(a.reviewScore ?? 0) ||
+          Number(b.rating ?? 0) - Number(a.rating ?? 0) ||
+          Number(b.reviewCount ?? 0) -
+            Number(a.reviewCount ?? 0)
+      );
 
     case "newest":
       return sorted.sort(
-        (a, b) => Number(b.isNew) - Number(a.isNew)
+        (a, b) =>
+          Number(b.isNew) - Number(a.isNew) ||
+          new Date(b.createdAt || 0) -
+            new Date(a.createdAt || 0)
       );
 
     default:
       return sorted.sort(
-        (a, b) => Number(b.bestSeller) - Number(a.bestSeller)
+        (a, b) =>
+          Number(b.reviewScore ?? 0) -
+            Number(a.reviewScore ?? 0) ||
+          Number(b.reviewCount ?? 0) -
+            Number(a.reviewCount ?? 0) ||
+          Number(b.bestSeller) - Number(a.bestSeller) ||
+          new Date(b.createdAt || 0) -
+            new Date(a.createdAt || 0)
       );
   }
 }

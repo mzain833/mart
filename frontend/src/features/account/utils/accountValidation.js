@@ -77,3 +77,29 @@ export const validateEmail = (email) => {
   if (!isValidEmail(email)) return "Enter a valid email address.";
   return "";
 };
+
+export const validateResetPassword = (values) => {
+  const errors = {};
+  const passwordBytes = new TextEncoder().encode(
+    values.password || ""
+  ).length;
+
+  if (!values.password) {
+    errors.password = "New password is required.";
+  } else if (values.password.length < 8) {
+    errors.password = "Use at least 8 characters.";
+  } else if (
+    values.password.length > 128 ||
+    passwordBytes > 72
+  ) {
+    errors.password = "Password is too long.";
+  }
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = "Confirm your new password.";
+  } else if (values.password !== values.confirmPassword) {
+    errors.confirmPassword = "Passwords do not match.";
+  }
+
+  return errors;
+};

@@ -25,7 +25,7 @@ const optionalAuthenticate = async (req, res, next) => {
     );
 
     const user = await User.findById(payload.sub).select(
-      "_id fullName email phone role isActive"
+      "_id fullName email phone role isActive +tokenVersion"
     );
 
     if (!user || !user.isActive) {
@@ -34,6 +34,18 @@ const optionalAuthenticate = async (req, res, next) => {
         "Your session is no longer valid."
       );
     }
+
+    if (
+      Number(payload.tv ?? 0) !==
+      Number(user.tokenVersion ?? 0)
+    ) {
+      throw new ApiError(
+        HTTP_STATUS.UNAUTHORIZED,
+        "Your session is no longer valid."
+      );
+    }
+
+    user.tokenVersion = undefined;
 
     req.user = user;
 

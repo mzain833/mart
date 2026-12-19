@@ -59,7 +59,7 @@ const OrderConfirmationPage = () => {
               orderId,
               guestAccessToken
             )
-          : await orderService.getMyOrderById(orderId);
+          : (await orderService.getMyOrderById(orderId))?.order;
 
         if (!result) {
           throw new Error("Order details could not be found.");

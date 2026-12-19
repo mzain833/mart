@@ -1,4 +1,4 @@
-
+﻿
 import { lazy, Suspense } from "react";
 import {
   Navigate,
@@ -35,6 +35,9 @@ const LoginPage = lazy(() => import("./features/account/pages/LoginPage"));
 const RegisterPage = lazy(() => import("./features/account/pages/RegisterPage"));
 const ForgotPasswordPage = lazy(
   () => import("./features/account/pages/ForgotPasswordPage")
+);
+const ResetPasswordPage = lazy(
+  () => import("./features/account/pages/ResetPasswordPage")
 );
 const VerifyEmailPage = lazy(
   () => import("./features/account/pages/VerifyEmailPage")
@@ -107,6 +110,12 @@ const AdminCategoryForm = lazy(
 );
 const AdminOrders = lazy(
   () => import("./features/admin/pages/AdminOrders")
+);
+const AdminReturns = lazy(
+  () => import("./features/admin/pages/AdminReturns")
+);
+const AdminReviews = lazy(
+  () => import("./features/admin/pages/AdminReviews")
 );
 const AdminOrderDetails = lazy(
   () => import("./features/admin/pages/AdminOrderDetails")
@@ -195,6 +204,7 @@ function App() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/verify-email" element={<VerifyEmailPage />} />
 
           {/* Vendor application (signed-in customers) */}
@@ -284,6 +294,10 @@ function App() {
               />
 
               <Route path="/admin/orders" element={<AdminOrders />} />
+
+              <Route path="/admin/returns" element={<AdminReturns />} />
+
+              <Route path="/admin/reviews" element={<AdminReviews />} />
 
               <Route
                 path="/admin/orders/:orderId"

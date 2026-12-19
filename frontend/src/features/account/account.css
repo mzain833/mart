@@ -1,4 +1,4 @@
-
+﻿
 /* Account shared layout */
 
 .account-page {
@@ -543,6 +543,124 @@
   color: var(--color-text-secondary);
   font-size: 13px;
   line-height: 1.7;
+}
+
+.auth-recovery-success {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.auth-success-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+  font-size: 14px;
+}
+
+.auth-success-heading svg {
+  flex-shrink: 0;
+  color: #15803d;
+}
+
+.auth-success-message p {
+  margin: 8px 0 0;
+}
+
+.auth-success-email {
+  color: var(--color-text-primary);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.auth-recovery-success .auth-submit {
+  margin-top: 0;
+}
+
+.auth-success-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 18px;
+  border-radius: 50%;
+  background: rgba(21, 128, 61, 0.1);
+  color: #15803d;
+}
+
+.auth-text-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-primary);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.auth-text-button:hover {
+  color: var(--color-primary-hover);
+}
+
+.auth-password-toggle {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.auth-password-toggle:hover {
+  color: var(--color-text-primary);
+}
+
+.auth-form-error {
+  margin: 0;
+  line-height: 1.6;
+}
+
+.auth-link-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.auth-link-stack .auth-back-link,
+.auth-card > .auth-back-link {
+  min-height: 44px;
+  margin-top: 0;
+}
+
+.auth-card > .auth-back-link {
+  margin-top: 24px;
+}
+
+.auth-text-button:focus-visible,
+.auth-password-toggle:focus-visible,
+.auth-back-link:focus-visible,
+.auth-label-row a:focus-visible,
+.auth-footer a:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+  border-radius: 4px;
 }
 
 /* Orders */
@@ -1195,5 +1313,226 @@
 
   .cancel-dialog-actions button {
     width: 100%;
+  }
+}
+
+/* =========================================
+   NEXAMART — RETURNS & REFUNDS
+========================================= */
+
+.order-detail-product__side {
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.order-detail-product__side > strong {
+  color: var(--color-text-primary);
+}
+
+.order-return-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.order-return-button:hover,
+.order-return-button:focus-visible {
+  background: var(--color-primary);
+  color: var(--color-white);
+  outline: none;
+}
+
+.order-return-refunded {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #047857;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.order-return-pending {
+  color: #b45309;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.order-return-card {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.order-return-card > div {
+  display: grid;
+  gap: 5px;
+}
+
+.order-return-card span {
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.order-return-card p {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.order-return-cancel {
+  flex-shrink: 0;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-white);
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.order-return-cancel:hover,
+.order-return-cancel:focus-visible {
+  border-color: #dc2626;
+  color: #b91c1c;
+  outline: none;
+}
+
+.order-return-cancel:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.return-dialog-summary {
+  display: grid;
+  gap: 6px;
+  margin: 16px 0 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.return-dialog-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--color-text-secondary);
+  font-size: 12px;
+}
+
+.return-dialog-label {
+  display: block;
+  margin: 14px 0 6px;
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.return-dialog .cancel-dialog-actions button:last-child {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+}
+
+@media (max-width: 600px) {
+  .order-return-card {
+    flex-direction: column;
+  }
+
+  .order-detail-product__side {
+    justify-items: start;
+  }
+}
+
+/* =========================================
+   NEXAMART — ORDER ITEM REVIEWS
+========================================= */
+
+.order-review-block {
+  display: grid;
+  justify-items: end;
+  gap: 7px;
+}
+
+.order-review-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: #b3863a;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.order-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.order-review-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 12px;
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-md);
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.order-review-button:hover,
+.order-review-button:focus-visible {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-secondary);
+  outline: none;
+}
+
+.order-review-button--danger {
+  border-color: var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+}
+
+.order-review-button--danger:hover,
+.order-review-button--danger:focus-visible {
+  border-color: #dc2626;
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+@media (max-width: 640px) {
+  .order-review-block {
+    justify-items: start;
+  }
+
+  .order-review-actions {
+    justify-content: flex-start;
   }
 }

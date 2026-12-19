@@ -1,4 +1,4 @@
-
+﻿
 import { Link } from "react-router-dom";
 import { Heart, ShoppingBag, Star } from "lucide-react";
 import { formatPrice, getDiscountPercentage } from "../../features/products/utils/productUtils";
@@ -87,11 +87,20 @@ function ProductCard({
             fill="currentColor"
           />
 
-          <span>{rating.toFixed(1)}</span>
+          {Number(reviewCount ?? 0) > 0 ? (
+            <>
+              <span>{Number(rating ?? 0).toFixed(1)}</span>
 
-          <span className="product-review-count">
-            ({reviewCount})
-          </span>
+              <span className="product-review-count">
+                ({reviewCount}{" "}
+                {Number(reviewCount) === 1 ? "review" : "reviews"})
+              </span>
+            </>
+          ) : (
+            <span className="product-review-count">
+              New · No reviews yet
+            </span>
+          )}
         </div>
 
         <div className="product-pricing">

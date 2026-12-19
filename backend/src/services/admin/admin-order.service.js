@@ -15,6 +15,7 @@ import {
   serializeOrderItem,
   summarizeOrderItems,
 } from "../order/order-fulfillment.service.js";
+import refundService from "../order/refund.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
@@ -25,6 +26,7 @@ const PAYMENT_STATUSES = Object.freeze([
   "pending",
   "paid",
   "failed",
+  "partially_refunded",
   "refunded",
 ]);
 
@@ -280,9 +282,10 @@ const getAdminOrders = async (query = {}) => {
 const getAdminOrderById = async (orderId) => {
   validateOrderId(orderId);
 
-  const [order, orderItems] = await Promise.all([
+  const [order, orderItems, returns] = await Promise.all([
     Order.findById(orderId).lean(),
     OrderItem.find({ orderId }).sort({ createdAt: 1, _id: 1 }).lean(),
+    refundService.getReturnsForOrder(orderId),
   ]);
 
   if (!order) {
@@ -295,6 +298,7 @@ const getAdminOrderById = async (orderId) => {
       serializeOrderItem(orderItem)
     ),
     itemSummary: summarizeOrderItems(orderItems),
+    returns,
   };
 };
 

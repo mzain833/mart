@@ -6,6 +6,7 @@ const normalizeProduct = (product) => ({
   id: product.sku,
   rating: Number(product.rating ?? 0),
   reviewCount: Number(product.reviewCount ?? 0),
+  reviewScore: Number(product.reviewScore ?? 0),
   stock: Number(product.stock ?? 0),
   isNew: product.isNewArrival ?? false,
 });;
@@ -60,10 +61,56 @@ const getCategories = async () => {
   return response.data.data;
 };
 
+const getProductReviews = async (
+  slug,
+  params = {},
+  { signal } = {}
+) => {
+  const response = await apiClient.get(
+    `/products/${encodeURIComponent(slug)}/reviews`,
+    {
+      params,
+      signal,
+    }
+  );
+
+  return response.data.data;
+};
+
+const createReview = async (slug, payload) => {
+  const response = await apiClient.post(
+    `/products/${encodeURIComponent(slug)}/reviews`,
+    payload
+  );
+
+  return response.data.data?.review ?? null;
+};
+
+const updateReview = async (reviewId, payload) => {
+  const response = await apiClient.patch(
+    `/reviews/${encodeURIComponent(reviewId)}`,
+    payload
+  );
+
+  return response.data.data?.review ?? null;
+};
+
+const deleteReview = async (reviewId) => {
+  const response = await apiClient.delete(
+    `/reviews/${encodeURIComponent(reviewId)}`
+  );
+
+  return response.data.data?.reviewId ?? null;
+};
+
 export const productService = {
   getProducts,
   getProductsPage,
   getProductBySlug,
   getProductById,
   getCategories,
+  getProductReviews,
+  createReview,
+  updateReview,
+  deleteReview,
 };

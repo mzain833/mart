@@ -146,7 +146,13 @@ const orderSchema = new mongoose.Schema(
     },
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "failed", "refunded"],
+      enum: [
+        "pending",
+        "paid",
+        "failed",
+        "partially_refunded",
+        "refunded",
+      ],
       default: "pending",
     },
     status: {
@@ -166,6 +172,13 @@ const orderSchema = new mongoose.Schema(
     // The parent subtotal/total are reduced by the same amount, keeping the
     // original order value auditable.
     cancelledItemsTotal: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    // Total value of delivered order lines that have been refunded. Mirrors
+    // the per-item refundedAmount totals and drives paymentStatus.
+    refundedItemsTotal: {
       type: Number,
       default: 0,
       min: 0,

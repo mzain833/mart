@@ -64,6 +64,7 @@ const VendorOrderDetails = () => {
   const { orderId } = useParams();
 
   const [order, setOrder] = useState(null);
+  const [returns, setReturns] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
   const [notFound, setNotFound] = useState(false);
@@ -89,6 +90,7 @@ const VendorOrderDetails = () => {
         if (!active) return;
 
         setOrder(result?.order ?? null);
+        setReturns(Array.isArray(result?.returns) ? result.returns : []);
         setIsLoading(false);
       } catch (requestError) {
         if (!active || requestError?.code === "ERR_CANCELED") return;
@@ -378,6 +380,10 @@ const VendorOrderDetails = () => {
                               </span>
                               <span className="vendor-order-details__product-meta">
                                 {item.sku ? "SKU" : "Catalog item"}
+                                {Number(item.refundedAmount) > 0 &&
+                                  ` · Refunded ${formatCurrency(
+                                    item.refundedAmount
+                                  )}`}
                               </span>
                             </div>
                           </td>
@@ -428,6 +434,68 @@ const VendorOrderDetails = () => {
                   </tbody>
                 </table>
               </div>
+            )}
+          </section>
+
+          <section
+            className="nx-card vendor-order-details__returns-card"
+            aria-label="Returns and refunds"
+          >
+            <header className="vendor-order-details__card-head">
+              <div>
+                <h2 className="nx-card__title">Returns & refunds</h2>
+                <p className="nx-card__hint">
+                  Read-only view. Admin approves returns and reverses vendor
+                  earnings in your ledger.
+                </p>
+              </div>
+            </header>
+
+            {returns.length === 0 ? (
+              <p className="vendor-order-details__empty-items">
+                No return requests for your items in this order.
+              </p>
+            ) : (
+              <ul className="vendor-order-details__returns-list">
+                {returns.map((request) => (
+                  <li
+                    className="vendor-order-details__return-item"
+                    key={request._id}
+                  >
+                    <div>
+                      <strong>
+                        {request.product?.name || "Product"}
+                      </strong>
+                      <span>
+                        {request.product?.sku} · Qty {request.quantity} ·{" "}
+                        {formatCurrency(request.amount)}
+                      </span>
+                      <p>{request.reason}</p>
+                    </div>
+
+                    <div className="vendor-order-details__return-meta">
+                      <StatusBadge
+                        status={request.status}
+                        label={
+                          {
+                            pending: "Pending review",
+                            refunded: "Refunded",
+                            rejected: "Rejected",
+                            cancelled: "Cancelled",
+                          }[request.status] || request.status
+                        }
+                        size="sm"
+                      />
+
+                      {request.status === "refunded" && (
+                        <span>
+                          {formatCurrency(request.refundAmount)}
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         </div>

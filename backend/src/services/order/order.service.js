@@ -25,6 +25,9 @@ import {
   assertOrderItemsComplete,
   recalculateParentOrder,
 } from "./order-fulfillment.service.js";
+import refundService from "./refund.service.js";
+import reviewService from "../review/review.service.js";
+import { roundMoney } from "../../utils/money.js";
 
 const MAX_ORDER_QUANTITY = 100;
 const GUEST_TOKEN_BYTES = 32;
@@ -689,7 +692,86 @@ const getCustomerOrderById = async (orderId, userId) => {
     throw new ApiError(HTTP_STATUS.NOT_FOUND, "Order not found.");
   }
 
-  return order;
+  const orderItems = await OrderItem.find({
+    orderId: order._id,
+  })
+    .sort({ createdAt: 1, _id: 1 })
+    .lean();
+
+  const [returns, reviewsByOrderItem] = await Promise.all([
+    refundService.getReturnsForOrder(order._id, {
+      userId,
+    }),
+    reviewService.getReviewsForOrderItems({
+      userId,
+      orderItemIds: orderItems.map((item) => item._id),
+    }),
+  ]);
+
+  const itemsBySourceLine = new Map(
+    orderItems.map((orderItem) => [
+      orderItem.sourceLineKey,
+      orderItem,
+    ])
+  );
+
+  const pendingItemIds = new Set(
+    returns
+      .filter((request) => request.status === "pending")
+      .map((request) => String(request.orderItemId))
+  );
+
+  const items = order.items.map((line, index) => {
+    const orderItem = itemsBySourceLine.get(
+      `${order._id.toString()}:${index}`
+    );
+
+    if (!orderItem) return line;
+
+    const remaining = refundService.getRemainingRefundable(
+      orderItem
+    );
+    const hasPendingReturn = pendingItemIds.has(
+      String(orderItem._id)
+    );
+    const existingReview =
+      reviewsByOrderItem.get(String(orderItem._id)) || null;
+
+    return {
+      ...line,
+      orderItemId: orderItem._id,
+      itemStatus: orderItem.status,
+      deliveredAt: orderItem.deliveredAt || null,
+      cancelledAt: orderItem.cancelledAt || null,
+      refundedAmount: roundMoney(
+        orderItem.refundedAmount || 0
+      ),
+      refunds: (orderItem.refunds || []).map((refund) => ({
+        amount: roundMoney(refund.amount),
+        reason: refund.reason,
+        refundedAt: refund.refundedAt,
+      })),
+      returnWindowEndsAt:
+        refundService.getReturnWindowEndsAt(orderItem),
+      hasPendingReturn,
+      canRequestReturn:
+        orderItem.status === "delivered" &&
+        remaining > 0 &&
+        !hasPendingReturn &&
+        refundService.isReturnWindowOpen(orderItem),
+      canReview:
+        orderItem.status === "delivered" && !existingReview,
+      review: existingReview,
+    };
+  });
+
+  return {
+    order: {
+      ...sanitizeOrder(order),
+      items,
+    },
+    returns,
+  };
 };
 
 const getGuestOrderConfirmation = async (orderId, accessToken) => {

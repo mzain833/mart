@@ -117,13 +117,32 @@ const accountService = {
   },
 
   async requestPasswordReset(email) {
-    if (!email?.trim()) {
-      throw new Error("Email address is required.");
-    }
-
-    throw new Error(
-      "Password reset is not available yet."
+    const response = await apiClient.post(
+      "/auth/forgot-password",
+      {
+        email: email.trim(),
+      }
     );
+
+    return response.data;
+  },
+
+  async resetPassword(values) {
+    const response = await apiClient.post(
+      "/auth/reset-password",
+      {
+        token: values.token,
+        password: values.password,
+        confirmPassword: values.confirmPassword,
+      }
+    );
+
+    updateSnapshot({
+      currentUser: null,
+      isInitialized: true,
+    });
+
+    return response.data;
   },
 
   async refresh() {

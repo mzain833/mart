@@ -18,6 +18,11 @@ import {
   resendVerificationSchema,
 } from "../../validators/auth/email-verification.validator.js";
 
+import {
+  forgotPasswordSchema,
+  resetPasswordSchema,
+} from "../../validators/auth/password-reset.validator.js";
+
 const router = Router();
 
 router.post(
@@ -36,6 +41,18 @@ router.post(
   "/resend-verification",
   validate(resendVerificationSchema),
   authController.resendVerification
+);
+
+router.post(
+  "/forgot-password",
+  validate(forgotPasswordSchema),
+  authController.forgotPassword
+);
+
+router.post(
+  "/reset-password",
+  validate(resetPasswordSchema),
+  authController.resetPassword
 );
 
 router.post(

@@ -267,6 +267,135 @@ const sendVerificationEmail = async ({
   });
 };
 
+const createPasswordResetHtml = ({ safeName, safeUrl, safeEmail }) => {
+  const year = new Date().getFullYear();
+
+  return `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+  <title>Reset your NexaMart password</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f5f4;font-family:Arial,Helvetica,sans-serif;color:#1f2937;">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">
+    Use this secure link to reset your NexaMart password.
+  </div>
+
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f5f5f4;">
+    <tr>
+      <td align="center" style="padding:32px 16px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e7e5e4;border-radius:10px;">
+          <tr>
+            <td style="padding:32px 32px 24px;">
+              <p style="margin:0 0 24px;font-family:Georgia,'Times New Roman',serif;font-size:22px;letter-spacing:0.18em;color:#111827;">
+                NEXA<span style="color:${BRAND.gold};">MART</span>
+              </p>
+
+              <h1 style="margin:0 0 16px;font-size:22px;line-height:1.3;color:#111827;">
+                Reset your password
+              </h1>
+
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">
+                Hello ${safeName},
+              </p>
+
+              <p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:#374151;">
+                We received a request to reset the password for your NexaMart
+                account. Use the button below to choose a new password.
+              </p>
+
+              <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:26px 0;">
+                <tr>
+                  <td style="border-radius:6px;background-color:${BRAND.gold};">
+                    <a
+                      href="${safeUrl}"
+                      style="display:inline-block;padding:13px 26px;font-size:15px;font-weight:bold;color:#111827;text-decoration:none;border-radius:6px;"
+                    >
+                      Reset password
+                    </a>
+                  </td>
+                </tr>
+              </table>
+
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#4b5563;">
+                If the button does not work, copy and paste this link into your browser:
+              </p>
+
+              <p style="margin:0 0 24px;font-size:12px;line-height:1.6;word-break:break-all;">
+                <a href="${safeUrl}" style="color:#8a6a1f;">${safeUrl}</a>
+              </p>
+
+              <p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:#6b7280;">
+                This password reset link expires in 30 minutes and can only be
+                used once. If you did not request a password reset, you can
+                safely ignore this email - your password will not change.
+              </p>
+
+              <p style="margin:0;padding-top:20px;border-top:1px solid #f0eeea;font-size:12px;line-height:1.6;color:#9ca3af;">
+                This email was sent to
+                <span style="color:#6b7280;">${safeEmail}</span>
+                because a password reset was requested for a NexaMart account
+                with this address.
+              </p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:18px 32px 24px;border-top:1px solid #f0eeea;font-size:12px;line-height:1.6;color:#9ca3af;">
+              NexaMart &middot; Secure Shopping. Trusted Experience.<br />
+              &copy; ${year} NexaMart. All rights reserved.
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+`;
+};
+
+const sendPasswordResetEmail = async ({
+  email,
+  fullName,
+  resetUrl,
+}) => {
+  const safeName = escapeHtml(fullName);
+  const safeUrl = escapeHtml(resetUrl);
+  const safeEmail = escapeHtml(email);
+
+  const text = [
+    `Hello ${fullName},`,
+    "",
+    "We received a request to reset the password for your NexaMart account.",
+    "",
+    "Choose a new password using the link below:",
+    resetUrl,
+    "",
+    "This password reset link expires in 30 minutes and can only be used once.",
+    "",
+    "If you did not request a password reset, you can safely ignore this email - your password will not change.",
+    "",
+    `This email was sent to ${email} because a password reset was requested for a NexaMart account with this address.`,
+    "",
+    "NexaMart",
+    "Secure Shopping. Trusted Experience.",
+  ].join("\n");
+
+  await sendMail({
+    to: email,
+    subject: "Reset your NexaMart password",
+    text,
+    html: createPasswordResetHtml({
+      safeName,
+      safeUrl,
+      safeEmail,
+    }),
+  });
+};
+
 const createTransactionalHtml = ({ heading, intro, bodyHtml }) => `
 <!DOCTYPE html>
 <html lang="en">
@@ -530,6 +659,7 @@ const sendVendorPayoutEmail = async ({
 
 const emailService = {
   sendVerificationEmail,
+  sendPasswordResetEmail,
   sendVendorStatusEmail,
   sendVendorNewOrderEmail,
   sendVendorPayoutEmail,

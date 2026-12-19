@@ -7,6 +7,8 @@ import validate from "../../middleware/validate.middleware.js";
 
 import adminController from "../../controllers/admin/admin.controller.js";
 import adminOrderController from "../../controllers/admin/admin-order.controller.js";
+import adminReturnController from "../../controllers/admin/admin-return.controller.js";
+import adminReviewController from "../../controllers/admin/admin-review.controller.js";
 import adminCustomerController from "../../controllers/admin/admin-customer.controller.js";
 import adminVendorsController from "../../controllers/admin/admin-vendors.controller.js";
 import {
@@ -17,6 +19,15 @@ import {
   cancelAdminOrderSchema,
 } from "../../validators/order/admin-order.validator.js";
 import { updateOrderItemStatusSchema } from "../../validators/order/order-item.validator.js";
+import {
+  approveReturnSchema,
+  directRefundSchema,
+  rejectReturnSchema,
+} from "../../validators/order/return.validator.js";
+import {
+  replyReviewSchema,
+  updateReviewStatusSchema,
+} from "../../validators/review/review.validator.js";
 
 const router = Router();
 
@@ -34,6 +45,21 @@ router.patch(
   "/products/:id/approval",
   validate(updateProductApprovalSchema),
   adminController.updateProductApproval
+);
+
+// Review moderation
+router.get("/reviews", adminReviewController.getAdminReviews);
+
+router.patch(
+  "/reviews/:reviewId/status",
+  validate(updateReviewStatusSchema),
+  adminReviewController.updateReviewStatus
+);
+
+router.patch(
+  "/reviews/:reviewId/reply",
+  validate(replyReviewSchema),
+  adminReviewController.replyToReview
 );
 
 // Order management
@@ -61,6 +87,33 @@ router.patch(
   validate(updateOrderItemStatusSchema),
   adminOrderController.updateAdminOrderItemStatus
 );
+
+// Returns and refunds
+router.get("/returns", adminReturnController.getReturns);
+
+router.get(
+  "/returns/:returnId",
+  adminReturnController.getReturnById
+);
+
+router.patch(
+  "/returns/:returnId/approve",
+  validate(approveReturnSchema),
+  adminReturnController.approveReturn
+);
+
+router.patch(
+  "/returns/:returnId/reject",
+  validate(rejectReturnSchema),
+  adminReturnController.rejectReturn
+);
+
+router.post(
+  "/orders/:orderId/items/:itemId/refund",
+  validate(directRefundSchema),
+  adminReturnController.refundOrderItem
+);
+
 // Customer management
 router.get(
   "/customers",

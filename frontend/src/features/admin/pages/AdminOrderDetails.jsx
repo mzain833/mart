@@ -8,6 +8,7 @@ import {
   MapPin,
   Package,
   RefreshCw,
+  RotateCcw,
   ShieldCheck,
   X,
   XCircle,
@@ -51,8 +52,17 @@ const getPaymentLabel = (status) =>
     pending: "Pending",
     paid: "Paid",
     failed: "Failed",
+    partially_refunded: "Partially refunded",
     refunded: "Refunded",
   })[status] || status || "Unknown";
+
+const getReturnStatusLabel = (status) =>
+  ({
+    pending: "Pending review",
+    refunded: "Refunded",
+    rejected: "Rejected",
+    cancelled: "Cancelled",
+  })[status] || status || "Pending";
 
 const getPaymentMethodLabel = (method) =>
   ({
@@ -95,6 +105,9 @@ const AdminOrderDetails = () => {
   const [nextStatus, setNextStatus] = useState("");
   const [showCancelDialog, setShowCancelDialog] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
+  const [decision, setDecision] = useState(null);
+  const [decisionReason, setDecisionReason] = useState("");
+  const [decisionRestock, setDecisionRestock] = useState(true);
 
   const loadOrder = useCallback(async (signal) => {
     setIsLoading(true);
@@ -107,7 +120,16 @@ const AdminOrderDetails = () => {
       );
 
       if (!signal?.aborted) {
-        setOrder(result);
+        setOrder(
+          result?.order
+            ? {
+                ...result.order,
+                items: result.items || result.order.items || [],
+                returns: result.returns || [],
+                itemSummary: result.itemSummary || null,
+              }
+            : null
+        );
         setNextStatus("");
       }
     } catch (requestError) {
@@ -194,6 +216,69 @@ const AdminOrderDetails = () => {
     }
   };
 
+  const openDecision = (type, payload = {}) => {
+    setActionError("");
+    setDecision({ type, ...payload });
+    setDecisionReason("");
+    setDecisionRestock(true);
+  };
+
+  const closeDecision = () => {
+    if (actionLoading) return;
+    setDecision(null);
+    setDecisionReason("");
+  };
+
+  const handleDecisionSubmit = async (event) => {
+    event.preventDefault();
+
+    if (!decision || actionLoading) return;
+
+    const reason = decisionReason.trim();
+    const reasonRequired = ["refund", "reject"].includes(
+      decision.type
+    );
+
+    if (reasonRequired && (reason.length < 5 || reason.length > 500)) {
+      return;
+    }
+
+    if (decision.type === "approve" && reason.length > 500) {
+      return;
+    }
+
+    setActionLoading(true);
+    setActionError("");
+
+    try {
+      if (decision.type === "refund") {
+        await adminOrderService.refundOrderItem(
+          orderId,
+          decision.item._id,
+          { reason, restock: decisionRestock }
+        );
+      } else if (decision.type === "approve") {
+        await adminOrderService.approveReturn(decision.request._id, {
+          note: reason,
+          restock: decisionRestock,
+        });
+      } else if (decision.type === "reject") {
+        await adminOrderService.rejectReturn(
+          decision.request._id,
+          reason
+        );
+      }
+
+      setDecision(null);
+      setDecisionReason("");
+      await loadOrder();
+    } catch (requestError) {
+      setActionError(getErrorMessage(requestError));
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <main className="admin-order-details">
@@ -235,6 +320,7 @@ const AdminOrderDetails = () => {
 
   const customer = getCustomer(order);
   const items = Array.isArray(order.items) ? order.items : [];
+  const returns = Array.isArray(order.returns) ? order.returns : [];
   const allowedStatuses = STATUS_TRANSITIONS[order.status] || [];
   const canCancel = CANCELLABLE_STATUSES.includes(order.status);
 
@@ -344,6 +430,13 @@ const AdminOrderDetails = () => {
 
                       <div className="admin-order-details__item-info">
                         <strong>{getItemName(item)}</strong>
+                        <small>
+                          Item status: {item.status || "placed"}
+                          {Number(item.refundedAmount) > 0 &&
+                            ` · Refunded ${formatOrderPrice(
+                              item.refundedAmount
+                            )}`}
+                        </small>
                         <span>SKU: {item.sku || "â€”"}</span>
                         <small>
                           {getItemQuantity(item)} Ã—{" "}
@@ -351,9 +444,125 @@ const AdminOrderDetails = () => {
                         </small>
                       </div>
 
-                      <strong className="admin-order-details__item-total">
-                        {formatOrderPrice(getItemTotal(item))}
-                      </strong>
+                      <div className="admin-order-details__item-side">
+                        <strong className="admin-order-details__item-total">
+                          {formatOrderPrice(getItemTotal(item))}
+                        </strong>
+
+                        {item.status === "delivered" &&
+                          Number(item.lineTotal || 0) -
+                            Number(item.refundedAmount || 0) > 0 && (
+                            <button
+                              type="button"
+                              className="admin-order-details__mini-button"
+                              onClick={() =>
+                                openDecision("refund", { item })
+                              }
+                              disabled={actionLoading}
+                            >
+                              <RotateCcw size={13} />
+                              Refund item
+                            </button>
+                          )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="admin-order-details__card">
+              <div className="admin-order-details__card-heading">
+                <div>
+                  <RotateCcw size={19} />
+                  <h2>Returns & refunds</h2>
+                </div>
+
+                <span>{returns.length} requests</span>
+              </div>
+
+              {returns.length === 0 ? (
+                <p className="admin-order-details__muted">
+                  No return requests for this order.
+                </p>
+              ) : (
+                <div className="admin-order-details__returns">
+                  {returns.map((request) => (
+                    <div
+                      className="admin-order-details__return"
+                      key={request._id}
+                    >
+                      <div className="admin-order-details__return-info">
+                        <strong>
+                          {request.product?.name || "Product"}
+                        </strong>
+                        <span>
+                          {request.product?.sku} · Qty{" "}
+                          {request.quantity} ·{" "}
+                          {formatOrderPrice(request.amount)}
+                        </span>
+                        <span>
+                          {formatDate(
+                            request.refundedAt || request.createdAt
+                          )}{" "}
+                          · {request.source === "admin"
+                            ? "Admin initiated"
+                            : "Customer request"}
+                        </span>
+                        <p>Reason: {request.reason}</p>
+
+                        {request.decisionNote && (
+                          <p>
+                            {request.status === "rejected"
+                              ? "Note"
+                              : "Decision note"}
+                            : {request.decisionNote}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="admin-order-details__return-side">
+                        <StatusBadge
+                          status={request.status}
+                          label={getReturnStatusLabel(
+                            request.status
+                          )}
+                          size="sm"
+                        />
+
+                        {request.status === "refunded" && (
+                          <span className="admin-order-details__return-amount">
+                            Refunded{" "}
+                            {formatOrderPrice(request.refundAmount)}
+                          </span>
+                        )}
+
+                        {request.status === "pending" && (
+                          <div className="admin-order-details__return-actions">
+                            <button
+                              type="button"
+                              className="admin-order-details__mini-button admin-order-details__mini-button--approve"
+                              onClick={() =>
+                                openDecision("approve", { request })
+                              }
+                              disabled={actionLoading}
+                            >
+                              Approve & refund
+                            </button>
+
+                            <button
+                              type="button"
+                              className="admin-order-details__mini-button admin-order-details__mini-button--reject"
+                              onClick={() =>
+                                openDecision("reject", { request })
+                              }
+                              disabled={actionLoading}
+                            >
+                              Reject
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -638,6 +847,142 @@ const AdminOrderDetails = () => {
                     <LoaderCircle size={16} />
                   )}
                   Confirm cancellation
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+
+      {decision && (
+        <div
+          className="admin-order-details__modal-backdrop"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (
+              event.target === event.currentTarget &&
+              !actionLoading
+            ) {
+              closeDecision();
+            }
+          }}
+        >
+          <section
+            className="admin-order-details__modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="return-decision-title"
+          >
+            <div className="admin-order-details__modal-heading">
+              <div>
+                <span className="admin-order-details__modal-icon">
+                  <RotateCcw size={21} />
+                </span>
+
+                <div>
+                  <h2 id="return-decision-title">
+                    {decision.type === "refund"
+                      ? "Refund this item?"
+                      : decision.type === "approve"
+                        ? "Approve return & refund?"
+                        : "Reject return request?"}
+                  </h2>
+
+                  <p>
+                    {decision.type === "reject"
+                      ? "The customer will see your rejection note on the order."
+                      : "The full remaining item value will be recorded as refunded and the vendor ledger adjusted. This cannot be undone."}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={closeDecision}
+                disabled={actionLoading}
+                aria-label="Close dialog"
+              >
+                <X size={19} />
+              </button>
+            </div>
+
+            <form
+              className="admin-order-details__cancel-form"
+              onSubmit={handleDecisionSubmit}
+            >
+              <label htmlFor="return-decision-reason">
+                {decision.type === "approve"
+                  ? "Decision note (optional)"
+                  : decision.type === "reject"
+                    ? "Rejection reason"
+                    : "Refund reason"}
+              </label>
+
+              <textarea
+                id="return-decision-reason"
+                value={decisionReason}
+                onChange={(event) =>
+                  setDecisionReason(event.target.value)
+                }
+                placeholder={
+                  decision.type === "approve"
+                    ? "Optional note for the records..."
+                    : "Enter a clear reason (minimum 5 characters)..."
+                }
+                rows={4}
+                maxLength={500}
+                required={decision.type !== "approve"}
+                disabled={actionLoading}
+              />
+
+              <span className="admin-order-details__character-count">
+                {decisionReason.trim().length}/500 characters
+              </span>
+
+              {decision.type !== "reject" && (
+                <label className="admin-order-details__checkbox">
+                  <input
+                    type="checkbox"
+                    checked={decisionRestock}
+                    onChange={(event) =>
+                      setDecisionRestock(event.target.checked)
+                    }
+                    disabled={actionLoading}
+                  />
+                  Restock the returned item quantity
+                </label>
+              )}
+
+              <div className="admin-order-details__modal-actions">
+                <button
+                  type="button"
+                  className="admin-order-details__secondary-button"
+                  onClick={closeDecision}
+                  disabled={actionLoading}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  type="submit"
+                  className={
+                    decision.type === "reject"
+                      ? "admin-order-details__danger-button"
+                      : "admin-order-details__primary-button"
+                  }
+                  disabled={
+                    actionLoading ||
+                    (decision.type !== "approve" &&
+                      (decisionReason.trim().length < 5 ||
+                        decisionReason.trim().length > 500))
+                  }
+                >
+                  {actionLoading && <LoaderCircle size={16} />}
+                  {decision.type === "refund"
+                    ? "Confirm refund"
+                    : decision.type === "approve"
+                      ? "Approve & refund"
+                      : "Reject request"}
                 </button>
               </div>
             </form>

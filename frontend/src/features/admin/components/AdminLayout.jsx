@@ -1,4 +1,4 @@
-
+﻿
 import { useEffect, useState } from "react";
 import {
   Activity,
@@ -8,8 +8,10 @@ import {
   LogOut,
   Menu,
   Package,
+  RotateCcw,
   ShieldCheck,
   ShoppingBag,
+  Star,
   Store,
   Users,
   Wallet,
@@ -55,6 +57,16 @@ const NAVIGATION_ITEMS = [
     label: "Orders",
     path: "/admin/orders",
     icon: ShoppingBag,
+  },
+  {
+    label: "Returns",
+    path: "/admin/returns",
+    icon: RotateCcw,
+  },
+  {
+    label: "Reviews",
+    path: "/admin/reviews",
+    icon: Star,
   },
   {
     label: "Customers",
