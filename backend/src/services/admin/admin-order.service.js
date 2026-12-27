@@ -16,6 +16,7 @@ import {
   summarizeOrderItems,
 } from "../order/order-fulfillment.service.js";
 import refundService from "../order/refund.service.js";
+import customerNotificationService from "../notification/customer-notification.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
@@ -331,6 +332,7 @@ const updateAdminOrderStatus = async (
   const session = await mongoose.startSession();
 
   let updatedOrder;
+  let updatedItems = [];
 
   try {
     await session.withTransaction(async () => {
@@ -377,8 +379,10 @@ const updateAdminOrderStatus = async (
       const reason =
         normalizedNote || `Order status updated to ${status}.`;
 
+      const transitionedItems = [];
+
       for (const orderItem of itemsToAdvance) {
-        await applyOrderItemStatus({
+        const updatedItem = await applyOrderItemStatus({
           orderId: order._id,
           orderItem,
           nextStatus: status,
@@ -386,6 +390,8 @@ const updateAdminOrderStatus = async (
           reason,
           session,
         });
+
+        transitionedItems.push(updatedItem);
       }
 
       updatedOrder = await recalculateParentOrder({
@@ -394,9 +400,26 @@ const updateAdminOrderStatus = async (
         reason,
         session,
       });
+      updatedItems = transitionedItems;
     });
   } finally {
     await session.endSession();
+  }
+
+  if (status === "shipped") {
+    void customerNotificationService
+      .notifyOrderItemsShipped({
+        orderId: updatedOrder._id,
+        items: updatedItems,
+      })
+      .catch(() => {});
+  } else if (status === "delivered") {
+    void customerNotificationService
+      .notifyOrderItemsDelivered({
+        orderId: updatedOrder._id,
+        items: updatedItems,
+      })
+      .catch(() => {});
   }
 
   return updatedOrder.toObject();
@@ -423,6 +446,7 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
   const session = await mongoose.startSession();
 
   let cancelledOrder;
+  let cancelledItems = [];
 
   try {
     await session.withTransaction(async () => {
@@ -473,8 +497,10 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
         );
       }
 
+      const cancelledItemsForUpdate = [];
+
       for (const orderItem of activeItems) {
-        await applyOrderItemStatus({
+        const cancelledItem = await applyOrderItemStatus({
           orderId: order._id,
           orderItem,
           nextStatus: "cancelled",
@@ -482,6 +508,8 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
           reason: normalizedReason,
           session,
         });
+
+        cancelledItemsForUpdate.push(cancelledItem);
       }
 
       cancelledOrder = await recalculateParentOrder({
@@ -490,10 +518,20 @@ const cancelAdminOrder = async (orderId, reason, adminId) => {
         reason: normalizedReason,
         session,
       });
+      cancelledItems = cancelledItemsForUpdate;
     });
   } finally {
     await session.endSession();
   }
+
+  void customerNotificationService
+    .notifyOrderCancelled({
+      orderId: cancelledOrder._id,
+      items: cancelledItems,
+      reason: normalizedReason,
+      wholeOrder: true,
+    })
+    .catch(() => {});
 
   return cancelledOrder.toObject();
 };
@@ -546,6 +584,7 @@ const updateAdminOrderItemStatus = async ({
   const session = await mongoose.startSession();
 
   let result;
+  let transitionedItem;
 
   try {
     await session.withTransaction(async () => {
@@ -570,7 +609,7 @@ const updateAdminOrderItemStatus = async ({
         );
       }
 
-      await applyOrderItemStatus({
+      const updatedItem = await applyOrderItemStatus({
         orderId: order._id,
         orderItem,
         nextStatus: status,
@@ -603,9 +642,37 @@ const updateAdminOrderItemStatus = async ({
         ),
         itemSummary: summarizeOrderItems(updatedItems),
       };
+      transitionedItem = updatedItem;
     });
   } finally {
     await session.endSession();
+  }
+
+  if (transitionedItem) {
+    if (status === "shipped") {
+      void customerNotificationService
+        .notifyOrderItemsShipped({
+          orderId: result.order._id,
+          items: [transitionedItem],
+        })
+        .catch(() => {});
+    } else if (status === "delivered") {
+      void customerNotificationService
+        .notifyOrderItemsDelivered({
+          orderId: result.order._id,
+          items: [transitionedItem],
+        })
+        .catch(() => {});
+    } else if (status === "cancelled") {
+      void customerNotificationService
+        .notifyOrderCancelled({
+          orderId: result.order._id,
+          items: [transitionedItem],
+          reason: normalizedReason || "Cancelled by NexaMart.",
+          wholeOrder: result.order.status === "cancelled",
+        })
+        .catch(() => {});
+    }
   }
 
   return result;

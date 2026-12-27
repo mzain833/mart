@@ -1,5 +1,9 @@
-
 import "dotenv/config";
+
+import {
+  CLOUDINARY_ENV,
+  SMTP_CONNECTION_ENV,
+} from "./integrations.js";
 
 const REQUIRED_ENV = [
   "JWT_SECRET",
@@ -7,6 +11,76 @@ const REQUIRED_ENV = [
   "MONGODB_URI",
   "CLIENT_URL",
 ];
+
+const BOOLEAN_VALUES = new Set([
+  "1",
+  "true",
+  "yes",
+  "on",
+  "0",
+  "false",
+  "no",
+  "off",
+]);
+
+const LOG_LEVELS = new Set(["debug", "info", "warn", "error"]);
+
+const BOOLEAN_ENV_KEYS = [
+  "FEATURE_VENDOR_PUBLIC_VISIBILITY",
+  "FEATURE_VENDOR_DEFAULT_ASSIGNMENT",
+  "FEATURE_VENDOR_SELF_SERVICE",
+  "VENDOR_NOTIFICATIONS_ENABLED",
+  "CUSTOMER_NOTIFICATIONS_ENABLED",
+  "SMTP_SECURE",
+  "SMTP_REQUIRE_TLS",
+  "LEGACY_VENDOR_MIGRATION_MAINTENANCE_MODE",
+];
+
+const OBJECT_ID_PATTERN = /^[a-f\d]{24}$/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const readOptionalEnv = (key) =>
+  (process.env[key] ?? "").trim();
+
+const validateBooleanEnv = (key) => {
+  const value = readOptionalEnv(key);
+
+  if (
+    value !== "" &&
+    !BOOLEAN_VALUES.has(value.toLowerCase())
+  ) {
+    throw new Error(
+      `${key} must be one of true/false, 1/0, yes/no or on/off.`
+    );
+  }
+};
+
+const validateIntegerRangeEnv = (key, min, max) => {
+  const value = readOptionalEnv(key);
+
+  if (value === "") {
+    return;
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(
+      `${key} must be a whole number between ${min} and ${max}.`
+    );
+  }
+};
+
+const validateOptionalEmailEnv = (key) => {
+  const value = readOptionalEnv(key);
+
+  if (value !== "" && !EMAIL_PATTERN.test(value)) {
+    throw new Error(`${key} must be a valid email address.`);
+  }
+};
+
+const isIntegrationConfigured = (keys) =>
+  keys.every((key) => readOptionalEnv(key) !== "");
 
 const validateEnv = () => {
   const missing = REQUIRED_ENV.filter(
@@ -20,6 +94,7 @@ const validateEnv = () => {
   }
 
   const { JWT_SECRET, CSRF_SECRET, CLIENT_URL } = process.env;
+  const isProduction = process.env.NODE_ENV === "production";
 
   if (Buffer.byteLength(JWT_SECRET, "utf8") < 64) {
     throw new Error("JWT_SECRET must contain at least 64 bytes.");
@@ -41,10 +116,7 @@ const validateEnv = () => {
     throw new Error("CLIENT_URL must be a valid URL.");
   }
 
-  if (
-    process.env.NODE_ENV === "production" &&
-    clientUrl.protocol !== "https:"
-  ) {
+  if (isProduction && clientUrl.protocol !== "https:") {
     throw new Error("CLIENT_URL must use HTTPS in production.");
   }
 
@@ -57,7 +129,7 @@ const validateEnv = () => {
   ]);
 
   if (
-    process.env.NODE_ENV === "production" &&
+    isProduction &&
     localHostnames.has(clientUrl.hostname.toLowerCase())
   ) {
     throw new Error(
@@ -71,22 +143,70 @@ const validateEnv = () => {
     throw new Error("PORT must be a valid port between 1 and 65535.");
   }
 
-  const returnWindowDays = String(
-    process.env.VENDOR_RETURN_WINDOW_DAYS ?? ""
-  ).trim();
+  const logLevel = readOptionalEnv("LOG_LEVEL");
 
-  if (returnWindowDays !== "") {
-    const parsedWindow = Number(returnWindowDays);
+  if (
+    logLevel !== "" &&
+    !LOG_LEVELS.has(logLevel.toLowerCase())
+  ) {
+    throw new Error(
+      "LOG_LEVEL must be one of debug, info, warn or error."
+    );
+  }
 
-    if (
-      !Number.isInteger(parsedWindow) ||
-      parsedWindow < 0 ||
-      parsedWindow > 365
-    ) {
-      throw new Error(
-        "VENDOR_RETURN_WINDOW_DAYS must be a whole number between 0 and 365."
-      );
-    }
+  for (const key of BOOLEAN_ENV_KEYS) {
+    validateBooleanEnv(key);
+  }
+
+  validateIntegerRangeEnv("VENDOR_RETURN_WINDOW_DAYS", 0, 365);
+  validateIntegerRangeEnv("SMTP_PORT", 1, 65535);
+  validateIntegerRangeEnv("MIGRATION_BATCH_SIZE", 1, 1000);
+  validateIntegerRangeEnv(
+    "ORDER_ITEM_MIGRATION_BATCH_SIZE",
+    1,
+    1000
+  );
+  validateIntegerRangeEnv("LEDGER_RECONCILE_BATCH_SIZE", 1, 1000);
+
+  validateOptionalEmailEnv("SMTP_FROM_EMAIL");
+  validateOptionalEmailEnv("SMTP_REPLY_TO");
+
+  const smtpConfigured = isIntegrationConfigured(
+    SMTP_CONNECTION_ENV
+  );
+  const cloudinaryConfigured = isIntegrationConfigured(
+    CLOUDINARY_ENV
+  );
+
+  if (isProduction && !smtpConfigured) {
+    const missingKeys = SMTP_CONNECTION_ENV.filter(
+      (key) => readOptionalEnv(key) === ""
+    );
+
+    throw new Error(
+      `Missing required production SMTP environment variables: ${missingKeys.join(", ")}.`
+    );
+  }
+
+  if (isProduction && !cloudinaryConfigured) {
+    const missingKeys = CLOUDINARY_ENV.filter(
+      (key) => readOptionalEnv(key) === ""
+    );
+
+    throw new Error(
+      `Missing required production Cloudinary environment variables: ${missingKeys.join(", ")}.`
+    );
+  }
+
+  const legacyVendorId = readOptionalEnv("LEGACY_VENDOR_ID");
+
+  if (
+    legacyVendorId !== "" &&
+    !OBJECT_ID_PATTERN.test(legacyVendorId)
+  ) {
+    throw new Error(
+      "LEGACY_VENDOR_ID must be a valid 24-character MongoDB ObjectId."
+    );
   }
 };
 

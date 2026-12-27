@@ -18,6 +18,7 @@ import {
 } from "./order-fulfillment.service.js";
 import vendorLedgerService from "../vendor/vendor-ledger.service.js";
 import auditService from "../audit/audit.service.js";
+import customerNotificationService from "../notification/customer-notification.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
@@ -607,7 +608,13 @@ const createReturnRequest = async ({
     await session.endSession();
   }
 
-  return serializeReturnRequest(request);
+  const serializedRequest = serializeReturnRequest(request);
+
+  void customerNotificationService
+    .notifyReturnRequested({ request: serializedRequest })
+    .catch(() => {});
+
+  return serializedRequest;
 };
 
 const cancelReturnRequest = async ({ returnId, userId }) => {
@@ -724,8 +731,14 @@ const rejectReturn = async ({ returnId, adminId, reason }) => {
     await session.endSession();
   }
 
+  const serializedRequest = serializeReturnRequest(result);
+
+  void customerNotificationService
+    .notifyReturnRejected({ request: serializedRequest })
+    .catch(() => {});
+
   return {
-    request: serializeReturnRequest(result),
+    request: serializedRequest,
   };
 };
 
@@ -889,8 +902,14 @@ const approveReturn = async ({
     await session.endSession();
   }
 
+  const serializedRequest = serializeReturnRequest(result.request);
+
+  void customerNotificationService
+    .notifyReturnRefunded({ request: serializedRequest })
+    .catch(() => {});
+
   return {
-    request: serializeReturnRequest(result.request),
+    request: serializedRequest,
     order: {
       _id: result.order._id,
       orderNumber: result.order.orderNumber,
@@ -1009,8 +1028,14 @@ const refundOrderItemDirect = async ({
     await session.endSession();
   }
 
+  const serializedRequest = serializeReturnRequest(result.request);
+
+  void customerNotificationService
+    .notifyReturnRefunded({ request: serializedRequest })
+    .catch(() => {});
+
   return {
-    request: serializeReturnRequest(result.request),
+    request: serializedRequest,
     order: {
       _id: result.order._id,
       orderNumber: result.order.orderNumber,

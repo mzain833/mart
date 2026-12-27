@@ -13,6 +13,7 @@ import {
   summarizeOrderItems,
 } from "../order/order-fulfillment.service.js";
 import refundService from "../order/refund.service.js";
+import customerNotificationService from "../notification/customer-notification.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
@@ -361,6 +362,7 @@ const updateVendorOrderItemStatus = async ({
   const session = await mongoose.startSession();
 
   let result;
+  let transitionedItem;
 
   try {
     await session.withTransaction(async () => {
@@ -419,9 +421,37 @@ const updateVendorOrderItemStatus = async ({
         item: serializeOrderItem(updatedItem),
         itemSummary: summarizeOrderItems(vendorItems),
       };
+      transitionedItem = updatedItem;
     });
   } finally {
     await session.endSession();
+  }
+
+  if (transitionedItem) {
+    if (status === "shipped") {
+      void customerNotificationService
+        .notifyOrderItemsShipped({
+          orderId: result.order._id,
+          items: [transitionedItem],
+        })
+        .catch(() => {});
+    } else if (status === "delivered") {
+      void customerNotificationService
+        .notifyOrderItemsDelivered({
+          orderId: result.order._id,
+          items: [transitionedItem],
+        })
+        .catch(() => {});
+    } else if (status === "cancelled") {
+      void customerNotificationService
+        .notifyOrderCancelled({
+          orderId: result.order._id,
+          items: [transitionedItem],
+          reason: normalizedReason,
+          wholeOrder: result.order.status === "cancelled",
+        })
+        .catch(() => {});
+    }
   }
 
   return result;

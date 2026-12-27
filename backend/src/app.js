@@ -16,6 +16,7 @@ import vendorRoutes from "./routes/vendor/vendor.routes.js";
 import vendorSelfRoutes from "./routes/vendor/vendor-self.routes.js";
 import adminVendorRoutes from "./routes/vendor/admin-vendor.routes.js";
 import reviewRoutes from "./routes/review/review.routes.js";
+import healthRoutes from "./routes/health/health.routes.js";
 import noSqlInjectionProtection from "./middleware/security/no-sql-injection.middleware.js";
 import MongoRateLimitStore from "./middleware/security/mongo-rate-limit.store.js";
 import requestContext from "./middleware/request-context.middleware.js";
@@ -61,6 +62,11 @@ app.use(cookieParser());
 app.use(requestContext);
 app.use(noSqlInjectionProtection);
 
+// Health probes are mounted before the API rate limiter so load balancers and
+// orchestrators can poll liveness/readiness frequently without exhausting the
+// shared API quota. They do not require CSRF or authentication.
+app.use("/api/v1/health", healthRoutes);
+
 // Authentication responses can contain session or recovery data. Never let
 // browsers or shared proxies cache them.
 app.use("/api/v1/auth", (req, res, next) => {
@@ -89,15 +95,6 @@ app.use("/api", apiLimiter);
 
 // CSRF session initialization
 app.use("/api/v1", initializeCsrfSession);
-
-// Health check
-app.get("/api/v1/health", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "NexaMart API is operational.",
-    environment: process.env.NODE_ENV || "development",
-  });
-});
 
 // CSRF bootstrap
 app.get("/api/v1/auth/csrf-token", (req, res) => {

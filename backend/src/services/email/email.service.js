@@ -2,11 +2,7 @@
 import nodemailer from "nodemailer";
 
 import logger from "../../utils/logger.js";
-
-const BRAND = {
-  name: "NexaMart",
-  gold: "#D8B46A",
-};
+import { BRAND, escapeHtml } from "./email.shared.js";
 
 const FREE_MAIL_DOMAINS = new Set([
   "gmail.com",
@@ -21,19 +17,6 @@ const FREE_MAIL_DOMAINS = new Set([
 
 const LOCAL_URL_PATTERN =
   /^https?:\/\/(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])(?::|\/|$)/i;
-
-const escapeHtml = (value = "") =>
-  String(value).replace(/[&<>"']/g, (character) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#39;",
-    };
-
-    return entities[character];
-  });
 
 const getFromAddress = () =>
   process.env.SMTP_FROM_EMAIL?.trim() ||
@@ -660,6 +643,7 @@ const sendVendorPayoutEmail = async ({
 const emailService = {
   sendVerificationEmail,
   sendPasswordResetEmail,
+  sendTransactionalEmail,
   sendVendorStatusEmail,
   sendVendorNewOrderEmail,
   sendVendorPayoutEmail,

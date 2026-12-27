@@ -7,6 +7,7 @@ import User from "../models/user/User.model.js";
 import Vendor from "../models/vendor/Vendor.Model.js";
 
 const MIGRATION_KEY = "2026-12-legacy-vendor-product-backfill";
+const DRY_RUN = process.argv.includes("--dry-run");
 
 const LEGACY_VENDOR = Object.freeze({
   businessName: "NexaMart Legacy Catalog",
@@ -44,26 +45,40 @@ const getActiveAdmin = async () => {
   return admins[0];
 };
 
-const getOrCreateLegacyVendor = async (adminId) => {
-  let vendor = await Vendor.findOne({
+const validateExistingLegacyVendor = (vendor, adminId) => {
+  const validOwner = vendor.ownerId.equals(adminId);
+  const validCommission =
+    Number(vendor.commissionRate.toString()) === 0;
+
+  if (
+    !validOwner ||
+    vendor.status !== "approved" ||
+    !validCommission
+  ) {
+    throw new Error(
+      "An incompatible vendor already uses the legacy vendor slug. Manual review is required."
+    );
+  }
+
+  return vendor;
+};
+
+const findCompatibleLegacyVendor = async (adminId) => {
+  const vendor = await Vendor.findOne({
     slug: LEGACY_VENDOR.slug,
   }).select("_id ownerId status commissionRate");
 
+  if (!vendor) {
+    return null;
+  }
+
+  return validateExistingLegacyVendor(vendor, adminId);
+};
+
+const getOrCreateLegacyVendor = async (adminId) => {
+  let vendor = await findCompatibleLegacyVendor(adminId);
+
   if (vendor) {
-    const validOwner = vendor.ownerId.equals(adminId);
-    const validCommission =
-      Number(vendor.commissionRate.toString()) === 0;
-
-    if (
-      !validOwner ||
-      vendor.status !== "approved" ||
-      !validCommission
-    ) {
-      throw new Error(
-        "An incompatible vendor already uses the legacy vendor slug. Manual review is required."
-      );
-    }
-
     return vendor;
   }
 
@@ -84,16 +99,9 @@ const getOrCreateLegacyVendor = async (adminId) => {
       throw error;
     }
 
-    vendor = await Vendor.findOne({
-      slug: LEGACY_VENDOR.slug,
-    }).select("_id ownerId status commissionRate");
+    vendor = await findCompatibleLegacyVendor(adminId);
 
-    if (
-      !vendor ||
-      !vendor.ownerId.equals(adminId) ||
-      vendor.status !== "approved" ||
-      Number(vendor.commissionRate.toString()) !== 0
-    ) {
+    if (!vendor) {
       throw new Error(
         "Legacy vendor creation encountered a conflicting record."
       );
@@ -284,16 +292,54 @@ const migrateLegacyProducts = async () => {
       );
     }
 
-    const legacyVendor = await getOrCreateLegacyVendor(admin._id);
-
-    console.log("Legacy vendor verified:", legacyVendor._id.toString());
-    console.log("Admin owner:", admin.email);
-    console.log("Batch size:", batchSize);
+    const existingLegacyVendor = DRY_RUN
+      ? await findCompatibleLegacyVendor(admin._id)
+      : null;
 
     const initialUnassignedCount =
       await productsCollection.countDocuments(
         getUnassignedProductFilter()
       );
+
+    if (DRY_RUN) {
+      const assignedLegacyProducts = existingLegacyVendor
+        ? await productsCollection.countDocuments({
+            vendorId: existingLegacyVendor._id,
+          })
+        : 0;
+
+      console.log(
+        JSON.stringify(
+          {
+            success: true,
+            dryRun: true,
+            noChangesMade: true,
+            migration: MIGRATION_KEY,
+            legacyVendorId: existingLegacyVendor
+              ? String(existingLegacyVendor._id)
+              : null,
+            legacyVendorWouldBeCreated: !existingLegacyVendor,
+            adminOwner: admin.email,
+            batchSize,
+            initialUnassignedCount,
+            assignedLegacyProducts,
+            estimatedBatches: Math.ceil(
+              initialUnassignedCount / batchSize
+            ),
+          },
+          null,
+          2
+        )
+      );
+
+      return;
+    }
+
+    const legacyVendor = await getOrCreateLegacyVendor(admin._id);
+
+    console.log("Legacy vendor verified:", legacyVendor._id.toString());
+    console.log("Admin owner:", admin.email);
+    console.log("Batch size:", batchSize);
 
     const migrationResult = await runBackfill({
       productsCollection,

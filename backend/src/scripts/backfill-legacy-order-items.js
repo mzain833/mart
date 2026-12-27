@@ -11,6 +11,7 @@ import Vendor from "../models/vendor/Vendor.Model.js";
 
 const MIGRATION_NAME = "2026-12-legacy-order-item-backfill";
 const BATCH_SIZE = Number(process.env.ORDER_ITEM_MIGRATION_BATCH_SIZE || 100);
+const DRY_RUN = process.argv.includes("--dry-run");
 
 const requireConfiguration = () => {
   if (process.env.LEGACY_VENDOR_MIGRATION_MAINTENANCE_MODE !== "true") {
@@ -169,7 +170,7 @@ const buildOrderItemOperation = ({
   };
 };
 
-const migrateBatch = async (orders, vendorId) => {
+const migrateBatch = async (orders, vendorId, { dryRun = false } = {}) => {
   const productIds = [
     ...new Set(
       orders.flatMap((order) =>
@@ -208,11 +209,11 @@ const migrateBatch = async (orders, vendorId) => {
     });
   }
 
-  if (operations.length > 0) {
-   await OrderItem.bulkWrite(operations, {
-  ordered: true,
-  timestamps: false,
-});
+  if (operations.length > 0 && !dryRun) {
+    await OrderItem.bulkWrite(operations, {
+      ordered: true,
+      timestamps: false,
+    });
   }
 
   return operations.length;
@@ -295,11 +296,17 @@ const runMigration = async () => {
 
   const vendor = await getLegacyVendor();
 
-  await ensureUniqueIndex();
+  if (!DRY_RUN) {
+    await ensureUniqueIndex();
+  }
 
   console.log(`Migration: ${MIGRATION_NAME}`);
   console.log(`Legacy vendor: ${vendor._id}`);
   console.log(`Batch size: ${BATCH_SIZE}`);
+
+  if (DRY_RUN) {
+    console.log("Dry run: no database writes will be performed.");
+  }
 
   let lastOrderId = null;
   let batchesCompleted = 0;
@@ -322,7 +329,8 @@ const runMigration = async () => {
 
     const processedLines = await migrateBatch(
       orders,
-      vendor._id
+      vendor._id,
+      { dryRun: DRY_RUN }
     );
 
     linesProcessed += processedLines;
@@ -331,8 +339,33 @@ const runMigration = async () => {
 
     console.log(
       `Batch ${batchesCompleted}: ${orders.length} orders, ` +
-      `${processedLines} lines processed.`
+      `${processedLines} lines ${DRY_RUN ? "validated" : "processed"}.`
     );
+  }
+
+  if (DRY_RUN) {
+    const existingOrderItems = await OrderItem.countDocuments();
+
+    console.log(
+      JSON.stringify(
+        {
+          success: true,
+          dryRun: true,
+          noChangesMade: true,
+          migration: MIGRATION_NAME,
+          legacyVendorId: String(vendor._id),
+          batchesCompleted,
+          linesValidated: linesProcessed,
+          existingOrderItems,
+          reconciliationSkipped: "dry-run",
+          completedAt: new Date().toISOString(),
+        },
+        null,
+        2
+      )
+    );
+
+    return;
   }
 
   const reconciliation = await reconcileMigration();

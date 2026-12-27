@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { CheckCircle2, PackageCheck } from "lucide-react";
 
 import MainLayout from "../../../layouts/MainLayout";
@@ -36,6 +36,8 @@ const getItemLineTotal = (item) =>
 
 const OrderConfirmationPage = () => {
   const { orderId } = useParams();
+  const [searchParams] = useSearchParams();
+  const tokenFromUrl = searchParams.get("token");
 
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -50,9 +52,17 @@ const OrderConfirmationPage = () => {
       setOrder(null);
 
       try {
-        const guestAccessToken = sessionStorage.getItem(
-          `${GUEST_ORDER_TOKEN_PREFIX}${orderId}`
-        );
+        const storageKey = `${GUEST_ORDER_TOKEN_PREFIX}${orderId}`;
+        const storedToken = sessionStorage.getItem(storageKey);
+        const guestAccessToken = /^[a-f\d]{64}$/i.test(
+          tokenFromUrl || ""
+        )
+          ? tokenFromUrl
+          : storedToken;
+
+        if (guestAccessToken && guestAccessToken !== storedToken) {
+          sessionStorage.setItem(storageKey, guestAccessToken);
+        }
 
         const result = guestAccessToken
           ? await orderService.getGuestOrderConfirmation(
@@ -92,7 +102,7 @@ const OrderConfirmationPage = () => {
       isMounted = false;
       clearTimeout(timeoutId);
     };
-  }, [orderId]);
+  }, [orderId, tokenFromUrl]);
 
   const renderUnavailableState = (title, message) => (
     <div className="confirmation-card">

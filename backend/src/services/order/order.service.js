@@ -1,12 +1,5 @@
 
-import {
-  randomBytes,
-  randomUUID,
-  createHash,
-  createHmac,
-  createCipheriv,
-  createDecipheriv,
-} from "node:crypto";
+import { randomUUID, createHash, createHmac } from "node:crypto";
 
 import mongoose from "mongoose";
 
@@ -16,10 +9,17 @@ import Product from "../../models/product/Product.model.js";
 import Vendor from "../../models/vendor/Vendor.Model.js";
 import shippingService from "../shipping/shipping.service.js";
 import vendorNotificationService from "../vendor/vendor-notification.service.js";
+import customerNotificationService from "../notification/customer-notification.service.js";
 
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
 import { CANCELLABLE_ORDER_ITEM_STATUSES } from "../../utils/orderStatus.js";
+import {
+  decryptGuestAccessToken,
+  encryptGuestAccessToken,
+  generateGuestAccessToken,
+  hashGuestAccessToken,
+} from "../../utils/guestOrderToken.js";
 import {
   applyOrderItemStatus,
   assertOrderItemsComplete,
@@ -30,91 +30,14 @@ import reviewService from "../review/review.service.js";
 import { roundMoney } from "../../utils/money.js";
 
 const MAX_ORDER_QUANTITY = 100;
-const GUEST_TOKEN_BYTES = 32;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
 const IDEMPOTENCY_LOOKUP_ATTEMPTS = 6;
-
-const getEncryptionKey = () => {
-  const secret = process.env.JWT_SECRET;
-
-  if (!secret || Buffer.byteLength(secret, "utf8") < 64) {
-    throw new ApiError(
-      HTTP_STATUS.INTERNAL_SERVER_ERROR,
-      "Order security configuration is unavailable."
-    );
-  }
-
-  return createHmac("sha256", secret)
-    .update("nexamart:guest-order-token-encryption:v1")
-    .digest();
-};
 
 const generateOrderNumber = () =>
   `NEXA-${Date.now().toString().slice(-8)}-${randomUUID()
     .replace(/-/g, "")
     .slice(0, 8)
     .toUpperCase()}`;
-
-const generateGuestAccessToken = () =>
-  randomBytes(GUEST_TOKEN_BYTES).toString("hex");
-
-const hashGuestAccessToken = (token) =>
-  createHash("sha256").update(token).digest("hex");
-
-const encryptGuestAccessToken = (token) => {
-  const iv = randomBytes(12);
-  const cipher = createCipheriv("aes-256-gcm", getEncryptionKey(), iv);
-
-  const encrypted = Buffer.concat([
-    cipher.update(token, "utf8"),
-    cipher.final(),
-  ]);
-
-  return [
-    iv.toString("hex"),
-    cipher.getAuthTag().toString("hex"),
-    encrypted.toString("hex"),
-  ].join(".");
-};
-
-const decryptGuestAccessToken = (encryptedToken) => {
-  if (typeof encryptedToken !== "string") return null;
-
-  const [ivHex, authTagHex, ciphertextHex] = encryptedToken.split(".");
-
-  if (
-    !ivHex ||
-    !authTagHex ||
-    !ciphertextHex ||
-    ivHex.length !== 24 ||
-    authTagHex.length !== 32
-  ) {
-    throw new ApiError(
-      HTTP_STATUS.INTERNAL_SERVER_ERROR,
-      "Guest order access credentials could not be recovered."
-    );
-  }
-
-  try {
-    const decipher = createDecipheriv(
-      "aes-256-gcm",
-      getEncryptionKey(),
-      Buffer.from(ivHex, "hex")
-    );
-
-    decipher.setAuthTag(Buffer.from(authTagHex, "hex"));
-
-    return Buffer.concat([
-      decipher.update(Buffer.from(ciphertextHex, "hex")),
-      decipher.final(),
-    ]).toString("utf8");
-  } catch {
-    throw new ApiError(
-      HTTP_STATUS.INTERNAL_SERVER_ERROR,
-      "Guest order access credentials could not be recovered."
-    );
-  }
-};
 
 const normalizeEmail = (email) =>
   String(email || "").trim().toLowerCase();
@@ -668,6 +591,13 @@ const createOrder = async ({
     })
     .catch(() => {});
 
+  void customerNotificationService
+    .notifyOrderConfirmation({
+      orderId: createdOrder._id,
+      guestAccessToken,
+    })
+    .catch(() => {});
+
   return {
     order: sanitizeOrder(createdOrder),
     guestAccessToken,
@@ -827,6 +757,7 @@ const cancelOrder = async (orderId, userId, reason) => {
   const session = await mongoose.startSession();
 
   let cancelledOrder;
+  let cancelledItems = [];
 
   try {
     await session.withTransaction(async () => {
@@ -890,7 +821,7 @@ const cancelOrder = async (orderId, userId, reason) => {
       }
 
       for (const orderItem of activeItems) {
-        await applyOrderItemStatus({
+        const cancelledItem = await applyOrderItemStatus({
           orderId: order._id,
           orderItem,
           nextStatus: "cancelled",
@@ -898,6 +829,8 @@ const cancelOrder = async (orderId, userId, reason) => {
           reason: normalizedReason,
           session,
         });
+
+        cancelledItems.push(cancelledItem);
       }
 
       cancelledOrder = await recalculateParentOrder({
@@ -910,6 +843,15 @@ const cancelOrder = async (orderId, userId, reason) => {
   } finally {
     await session.endSession();
   }
+
+  void customerNotificationService
+    .notifyOrderCancelled({
+      orderId: cancelledOrder._id,
+      items: cancelledItems,
+      reason: normalizedReason,
+      wholeOrder: true,
+    })
+    .catch(() => {});
 
   return sanitizeOrder(cancelledOrder);
 };
