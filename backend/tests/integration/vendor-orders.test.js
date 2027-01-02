@@ -1088,6 +1088,33 @@ test("commission rate changes do not rewrite historical item snapshots", async (
   });
 
   assert.equal(invalidRate.status, 400);
+
+  const cleared = await readJson(
+    await sendRequest({
+      path: `/api/v1/admin/vendors/${vendorA._id}/commission`,
+      method: "PATCH",
+      user: users.superAdmin,
+      body: {
+        commissionRate: null,
+        reason: "Inherit category and platform rates.",
+      },
+    })
+  );
+
+  assert.equal(cleared.response.status, 200);
+  assert.equal(cleared.body.data.vendor.commissionRate, null);
+  assert.equal(
+    cleared.body.data.vendor.commissionHistory.length,
+    2
+  );
+  assert.equal(
+    cleared.body.data.vendor.commissionHistory[1].rate,
+    null
+  );
+  assert.equal(
+    cleared.body.data.vendor.commissionHistory[1].previousRate,
+    0.15
+  );
 });
 
 test("category commission changes are super-admin only, validated and audited", async () => {

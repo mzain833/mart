@@ -34,14 +34,18 @@ export default function VendorCommissionDialog({
   const [formError, setFormError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const numericPercent = Number(percent);
+  const trimmedPercent = percent.trim();
+  const numericPercent = Number(trimmedPercent);
+  const isInherited = trimmedPercent === "";
   const isPreviewValid =
-    percent.trim() !== "" &&
-    PERCENT_PATTERN.test(percent.trim()) &&
+    !isInherited &&
+    PERCENT_PATTERN.test(trimmedPercent) &&
     Number.isFinite(numericPercent) &&
     numericPercent >= 0 &&
     numericPercent <= 100;
-  const previewRate = isPreviewValid ? percentToRate(percent) : null;
+  const previewRate = isPreviewValid
+    ? percentToRate(trimmedPercent)
+    : null;
 
   const handleClose = () => {
     if (isSubmitting) return;
@@ -57,16 +61,15 @@ export default function VendorCommissionDialog({
     const trimmedReason = reason.trim();
     const errors = {};
 
-    if (trimmedPercent === "") {
-      errors.percent = "Enter a commission percentage between 0 and 100.";
-    } else if (
-      !PERCENT_PATTERN.test(trimmedPercent) ||
-      !Number.isFinite(numericPercent) ||
-      numericPercent < 0 ||
-      numericPercent > 100
+    if (
+      trimmedPercent !== "" &&
+      (!PERCENT_PATTERN.test(trimmedPercent) ||
+        !Number.isFinite(numericPercent) ||
+        numericPercent < 0 ||
+        numericPercent > 100)
     ) {
       errors.percent =
-        "Enter a percentage from 0 to 100 with at most 2 decimal places.";
+        "Enter a percentage from 0 to 100 with at most 2 decimal places, or leave blank to inherit.";
     }
 
     if (trimmedReason.length > REASON_MAX) {
@@ -80,7 +83,9 @@ export default function VendorCommissionDialog({
 
     if (Object.keys(errors).length > 0) return;
 
-    const nextRate = percentToRate(trimmedPercent);
+    const nextRate = trimmedPercent
+      ? percentToRate(trimmedPercent)
+      : null;
     const previousRate =
       vendor.commissionRate === null ||
       vendor.commissionRate === undefined
@@ -100,16 +105,24 @@ export default function VendorCommissionDialog({
         payload
       );
 
-      const returnedRate = Number(result?.vendor?.commissionRate);
-      const finalRate = Number.isFinite(returnedRate)
-        ? returnedRate
-        : nextRate;
+      const returnedValue = result?.vendor?.commissionRate;
+      const finalRate =
+        returnedValue === null || returnedValue === undefined
+          ? null
+          : Number(returnedValue);
       const unchanged =
-        previousRate !== null &&
-        Math.abs(finalRate - previousRate) < 0.000001;
+        (finalRate === null && previousRate === null) ||
+        (finalRate !== null &&
+          previousRate !== null &&
+          Number.isFinite(finalRate) &&
+          Math.abs(finalRate - previousRate) < 0.000001);
 
       if (unchanged) {
         toast.info("Vendor commission is unchanged.");
+      } else if (finalRate === null) {
+        toast.success(
+          "Vendor commission now inherits category and platform rates."
+        );
       } else {
         toast.success(
           `Commission updated to ${formatVendorCommission(finalRate)}.`
@@ -156,9 +169,11 @@ export default function VendorCommissionDialog({
             <div className="vendor-dialog__stat">
               <span className="vendor-dialog__callout-label">New rate</span>
               <strong>
-                {previewRate === null
-                  ? "—"
-                  : formatVendorCommission(previewRate)}
+                {isInherited
+                  ? "Inherited"
+                  : previewRate === null
+                    ? "—"
+                    : formatVendorCommission(previewRate)}
               </strong>
             </div>
           </div>
@@ -187,7 +202,7 @@ export default function VendorCommissionDialog({
                 }
                 if (formError) setFormError("");
               }}
-              placeholder="e.g. 12"
+              placeholder="e.g. 12 (blank inherits)"
               disabled={isSubmitting}
               aria-invalid={Boolean(fieldErrors.percent)}
               aria-describedby={`${percentId}-help`}
@@ -198,13 +213,15 @@ export default function VendorCommissionDialog({
           </div>
 
           <p className="nx-help" id={`${percentId}-help`}>
-            {previewRate === null
-              ? "Enter a value between 0 and 100. NexaMart keeps this share of each delivered item's subtotal."
-              : `NexaMart keeps ${formatVendorCommission(
-                  previewRate
-                )} and the vendor receives ${formatVendorCommission(
-                  1 - previewRate
-                )} of each delivered item's subtotal.`}
+            {isInherited
+              ? "Leave blank to remove the vendor override. The product category rate applies first, then the platform default."
+              : previewRate === null
+                ? "Enter a value between 0 and 100. NexaMart keeps this share of each delivered item's subtotal."
+                : `NexaMart keeps ${formatVendorCommission(
+                    previewRate
+                  )} and the vendor receives ${formatVendorCommission(
+                    1 - previewRate
+                  )} of each delivered item's subtotal.`}
           </p>
 
           {fieldErrors.percent && (

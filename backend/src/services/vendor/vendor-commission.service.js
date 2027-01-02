@@ -45,10 +45,11 @@ const updateVendorCommission = async ({
   }
 
   if (
-    typeof commissionRate !== "number" ||
-    !Number.isFinite(commissionRate) ||
-    commissionRate < 0 ||
-    commissionRate > 1
+    commissionRate !== null &&
+    (typeof commissionRate !== "number" ||
+      !Number.isFinite(commissionRate) ||
+      commissionRate < 0 ||
+      commissionRate > 1)
   ) {
     throw new ApiError(
       HTTP_STATUS.BAD_REQUEST,
@@ -89,9 +90,12 @@ const updateVendorCommission = async ({
     vendorId,
     {
       $set: {
-        commissionRate: mongoose.Types.Decimal128.fromString(
-          commissionRate.toString()
-        ),
+        commissionRate:
+          commissionRate === null
+            ? null
+            : mongoose.Types.Decimal128.fromString(
+                commissionRate.toString()
+              ),
       },
       $push: {
         commissionHistory: {

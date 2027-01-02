@@ -3,7 +3,7 @@ import { z } from "zod";
 
 const updateVendorCommissionSchema = z
   .object({
-    commissionRate: z.number().finite().min(0).max(1),
+    commissionRate: z.number().finite().min(0).max(1).nullable(),
     reason: z
       .string()
       .trim()

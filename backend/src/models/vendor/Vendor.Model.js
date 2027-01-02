@@ -51,7 +51,7 @@ const vendorCommissionHistorySchema = new mongoose.Schema(
       type: Number,
       min: 0,
       max: 1,
-      required: true,
+      default: null,
     },
     changedBy: {
       type: mongoose.Schema.Types.ObjectId,

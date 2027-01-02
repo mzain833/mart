@@ -222,6 +222,10 @@ before(async () => {
 
   assert.equal(mongoose.connection.db.databaseName, DATABASE_NAME);
 
+  // The outbox dedupe relies on the unique eventKey index, so wait for
+  // Mongoose to finish building background indexes before running tests.
+  await CustomerEmailEvent.init();
+
   [customer, admin, vendorOwner] = await Promise.all([
     createUser("customer", "customer"),
     createUser("admin", "admin"),
