@@ -45,7 +45,7 @@ const vendorCommissionHistorySchema = new mongoose.Schema(
       type: Number,
       min: 0,
       max: 1,
-      required: true,
+      default: null,
     },
     rate: {
       type: Number,
@@ -177,12 +177,16 @@ const vendorSchema = new mongoose.Schema(
       index: true,
     },
 
+    // Optional vendor-specific override. Null inherits the category rate and
+    // then the platform default rate. Existing vendors with an explicit value
+    // (including the zero-commission legacy vendor) keep overriding them.
     commissionRate: {
       type: mongoose.Schema.Types.Decimal128,
-      required: true,
-      default: () => mongoose.Types.Decimal128.fromString("0"),
+      default: null,
       validate: {
         validator: (value) => {
+          if (value === null || value === undefined) return true;
+
           const rate = Number(value.toString());
           return Number.isFinite(rate) && rate >= 0 && rate <= 1;
         },

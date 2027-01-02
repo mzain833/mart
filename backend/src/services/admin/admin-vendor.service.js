@@ -30,6 +30,11 @@ const assertObjectId = (value, label) => {
   }
 };
 
+const serializeCommissionRate = (value) =>
+  value === null || value === undefined
+    ? null
+    : Number(value.toString());
+
 const serializeAdminVendor = (vendor, balances) => {
   const plain = vendor?.toObject ? vendor.toObject() : { ...vendor };
 
@@ -38,11 +43,7 @@ const serializeAdminVendor = (vendor, balances) => {
     businessName: plain.businessName,
     slug: plain.slug,
     status: plain.status,
-    commissionRate: Number(
-      plain.commissionRate?.toString?.() ??
-        plain.commissionRate ??
-        0
-    ),
+    commissionRate: serializeCommissionRate(plain.commissionRate),
     ownerId: plain.ownerId,
     createdAt: plain.createdAt,
     updatedAt: plain.updatedAt,
@@ -162,11 +163,7 @@ const getAdminVendors = async (query = {}) => {
       businessName: vendor.businessName,
       slug: vendor.slug,
       status: vendor.status,
-      commissionRate: Number(
-        vendor.commissionRate?.toString?.() ??
-          vendor.commissionRate ??
-          0
-      ),
+      commissionRate: serializeCommissionRate(vendor.commissionRate),
       ownerId: vendor.ownerId,
       createdAt: vendor.createdAt,
       updatedAt: vendor.updatedAt,

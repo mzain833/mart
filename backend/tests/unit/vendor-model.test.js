@@ -12,14 +12,24 @@ const createValidVendor = (overrides = {}) => ({
   ...overrides,
 });
 
-test("Vendor defaults to pending with zero commission", async () => {
+test("Vendor defaults to pending with no commission override", async () => {
   const vendor = new Vendor(createValidVendor());
 
   await vendor.validate();
 
   assert.equal(vendor.status, "pending");
-  assert.equal(Number(vendor.commissionRate.toString()), 0);
+  assert.equal(vendor.commissionRate, null);
   assert.ok(Array.isArray(vendor.statusHistory));
+});
+
+test("Vendor accepts an explicit zero commission override", async () => {
+  const vendor = new Vendor(
+    createValidVendor({ commissionRate: "0" })
+  );
+
+  await vendor.validate();
+
+  assert.equal(Number(vendor.commissionRate.toString()), 0);
 });
 
 test("Vendor accepts all defined lifecycle statuses", async (t) => {

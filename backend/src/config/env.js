@@ -80,6 +80,22 @@ const validateOptionalEmailEnv = (key) => {
   }
 };
 
+const validateRateEnv = (key) => {
+  const value = readOptionalEnv(key);
+
+  if (value === "") {
+    return;
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isFinite(parsed) || parsed < 0 || parsed > 1) {
+    throw new Error(
+      `${key} must be a number between 0 and 1.`
+    );
+  }
+};
+
 const isIntegrationConfigured = (keys) =>
   keys.every((key) => readOptionalEnv(key) !== "");
 
@@ -160,6 +176,7 @@ const validateEnv = () => {
   }
 
   validateIntegerRangeEnv("VENDOR_RETURN_WINDOW_DAYS", 0, 365);
+  validateRateEnv("PLATFORM_DEFAULT_COMMISSION_RATE");
   validateIntegerRangeEnv("SMTP_PORT", 1, 65535);
   validateIntegerRangeEnv("MIGRATION_BATCH_SIZE", 1, 1000);
   validateIntegerRangeEnv(

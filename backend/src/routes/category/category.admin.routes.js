@@ -3,6 +3,7 @@ import { Router } from "express";
 
 import authenticate from "../../middleware/auth/auth.middleware.js";
 import authorizeAdmin from "../../middleware/admin.middleware.js";
+import authorizeSuperAdmin from "../../middleware/superAdmin.middleware.js";
 import validate from "../../middleware/validate.middleware.js";
 
 import categoryController from "../../controllers/category/category.controller.js";
@@ -10,6 +11,7 @@ import categoryController from "../../controllers/category/category.controller.j
 import {
   createCategorySchema,
   updateCategorySchema,
+  updateCategoryCommissionSchema,
 } from "../../validators/category/category.validator.js";
 
 const router = Router();
@@ -22,6 +24,13 @@ router.post(
   "/",
   validate(createCategorySchema),
   categoryController.createCategory
+);
+
+router.patch(
+  "/:id/commission",
+  authorizeSuperAdmin,
+  validate(updateCategoryCommissionSchema),
+  categoryController.updateCategoryCommission
 );
 
 router.patch(

@@ -7,6 +7,7 @@ import Order from "../../models/order/Order.model.js";
 import OrderItem from "../../models/order/OrderItem.model.js";
 import Product from "../../models/product/Product.model.js";
 import Vendor from "../../models/vendor/Vendor.Model.js";
+import Category from "../../models/category/Category.model.js";
 import shippingService from "../shipping/shipping.service.js";
 import vendorNotificationService from "../vendor/vendor-notification.service.js";
 import customerNotificationService from "../notification/customer-notification.service.js";
@@ -28,6 +29,11 @@ import {
 import refundService from "./refund.service.js";
 import reviewService from "../review/review.service.js";
 import { roundMoney } from "../../utils/money.js";
+import {
+  normalizeCommissionRate,
+  resolveCommissionRate,
+} from "../../utils/commission.js";
+import { getPlatformDefaultCommissionRate } from "../../config/commission.js";
 
 const MAX_ORDER_QUANTITY = 100;
 const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9._:-]{16,128}$/;
@@ -281,6 +287,16 @@ const resolveOrderProducts = async (normalizedItems, session) => {
   return resolvedItems;
 };
 
+const readValidatedRate = (value, errorMessage) => {
+  if (value === null || value === undefined) return null;
+
+  try {
+    return normalizeCommissionRate(value);
+  } catch {
+    throw new ApiError(HTTP_STATUS.INTERNAL_SERVER_ERROR, errorMessage);
+  }
+};
+
 const resolveApprovedVendors = async (resolvedItems, session) => {
   const vendorIds = [
     ...new Set(
@@ -288,14 +304,47 @@ const resolveApprovedVendors = async (resolvedItems, session) => {
     ),
   ];
 
-  const vendors = await Vendor.find({
-    _id: { $in: vendorIds },
-    status: "approved",
-  }).session(session);
+  const categoryIds = [
+    ...new Set(
+      resolvedItems
+        .map((item) => item.product.categoryId?.toString())
+        .filter((categoryId) => categoryId && mongoose.isValidObjectId(categoryId))
+    ),
+  ];
+
+  const [vendors, categories] = await Promise.all([
+    Vendor.find({
+      _id: { $in: vendorIds },
+      status: "approved",
+    }).session(session),
+    categoryIds.length > 0
+      ? Category.find({ _id: { $in: categoryIds } })
+          .select("commissionRate")
+          .session(session)
+          .lean()
+      : [],
+  ]);
 
   const vendorMap = new Map(
     vendors.map((vendor) => [vendor._id.toString(), vendor])
   );
+  const categoryMap = new Map(
+    categories.map((category) => [
+      category._id.toString(),
+      category,
+    ])
+  );
+
+  let platformDefaultRate;
+
+  try {
+    platformDefaultRate = getPlatformDefaultCommissionRate();
+  } catch {
+    throw new ApiError(
+      HTTP_STATUS.INTERNAL_SERVER_ERROR,
+      "Platform commission configuration is invalid."
+    );
+  }
 
   for (const item of resolvedItems) {
     const vendor = vendorMap.get(item.product.vendorId.toString());
@@ -307,20 +356,36 @@ const resolveApprovedVendors = async (resolvedItems, session) => {
       );
     }
 
-    const commissionRate = Number(vendor.commissionRate?.toString());
+    const vendorRate = readValidatedRate(
+      vendor.commissionRate,
+      "Vendor commission configuration is invalid."
+    );
+    const category = item.product.categoryId
+      ? categoryMap.get(item.product.categoryId.toString())
+      : null;
+    const categoryRate = readValidatedRate(
+      category?.commissionRate ?? null,
+      "Category commission configuration is invalid."
+    );
 
-    if (
-      !Number.isFinite(commissionRate) ||
-      commissionRate < 0 ||
-      commissionRate > 1
-    ) {
+    let resolved;
+
+    try {
+      resolved = resolveCommissionRate({
+        vendorRate,
+        categoryRate,
+        platformDefaultRate,
+      });
+    } catch {
       throw new ApiError(
         HTTP_STATUS.INTERNAL_SERVER_ERROR,
-        "Vendor commission configuration is invalid."
+        "Commission configuration is invalid."
       );
     }
 
     item.vendor = vendor;
+    item.commissionRate = resolved.rate;
+    item.commissionSource = resolved.source;
   }
 };
 
@@ -541,7 +606,10 @@ const createOrder = async ({
         quantity: item.quantity,
         unitPrice: Number(item.product.price),
         discount: 0,
-        commissionRate: item.vendor.commissionRate,
+        commissionRate: mongoose.Types.Decimal128.fromString(
+          String(item.commissionRate)
+        ),
+        commissionSource: item.commissionSource,
         status: "placed",
         history: [
           {

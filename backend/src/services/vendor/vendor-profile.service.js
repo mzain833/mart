@@ -15,11 +15,11 @@ const assertValidVendorId = (vendorId) => {
 
 const serializeVendor = (vendor) => ({
   ...vendor,
-  commissionRate: Number(
-    vendor.commissionRate?.toString?.() ??
-      vendor.commissionRate ??
-      0
-  ),
+  commissionRate:
+    vendor.commissionRate === null ||
+    vendor.commissionRate === undefined
+      ? null
+      : Number(vendor.commissionRate.toString()),
 });
 
 const getVendorProfile = async (vendorId) => {

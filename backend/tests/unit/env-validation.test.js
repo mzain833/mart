@@ -25,6 +25,7 @@ const BASE_ENV = Object.freeze({
   FEATURE_VENDOR_PUBLIC_VISIBILITY: "false",
   FEATURE_VENDOR_DEFAULT_ASSIGNMENT: "true",
   FEATURE_VENDOR_SELF_SERVICE: "false",
+  PLATFORM_DEFAULT_COMMISSION_RATE: "0.10",
   VENDOR_RETURN_WINDOW_DAYS: "7",
   PAYOUT_ENCRYPTION_KEY: "",
   VENDOR_NOTIFICATIONS_ENABLED: "true",
@@ -117,6 +118,11 @@ test("optional integration formats and ranges are validated", async () => {
   await assert.rejects(
     loadEnv({ VENDOR_RETURN_WINDOW_DAYS: "400" }),
     /VENDOR_RETURN_WINDOW_DAYS must be a whole number between 0 and 365/
+  );
+
+  await assert.rejects(
+    loadEnv({ PLATFORM_DEFAULT_COMMISSION_RATE: "1.5" }),
+    /PLATFORM_DEFAULT_COMMISSION_RATE must be a number between 0 and 1/
   );
 });
 

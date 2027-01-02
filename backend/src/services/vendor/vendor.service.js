@@ -144,8 +144,6 @@ const createVendorApplication = async ({
             slug,
             ownerId: user._id,
             status: "pending",
-            commissionRate:
-              mongoose.Types.Decimal128.fromString("0"),
             statusHistory: [
               {
                 previousStatus: null,

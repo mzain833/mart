@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 
 import { ORDER_ITEM_STATUSES } from "../../utils/orderStatus.js";
+import { COMMISSION_SOURCE_VALUES } from "../../utils/commission.js";
 
 const orderItemHistorySchema = new mongoose.Schema(
   {
@@ -154,6 +155,16 @@ const orderItemSchema = new mongoose.Schema(
         },
         message: "Commission rate must be between 0 and 1.",
       },
+      immutable: true,
+    },
+    // Which precedence level supplied commissionRate when the order was
+    // placed: vendor override, category override or platform default.
+    // Defaults to "vendor" for historical/backfilled items that predate it.
+    commissionSource: {
+      type: String,
+      enum: COMMISSION_SOURCE_VALUES,
+      default: "vendor",
+      required: true,
       immutable: true,
     },
     status: {

@@ -312,7 +312,7 @@ test("only approved vendors can access the self-service namespace", async () => 
     vendorBody.data.vendor._id,
     approvedVendor._id.toString()
   );
-  assert.equal(vendorBody.data.vendor.commissionRate, 0);
+  assert.equal(vendorBody.data.vendor.commissionRate, null);
   assert.equal(vendorBody.data.vendor.payoutAccount, undefined);
 });
 

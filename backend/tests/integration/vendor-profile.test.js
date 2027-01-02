@@ -114,7 +114,7 @@ test("vendor profile hides payout data and returns a numeric commission", async 
   );
 
   assert.equal(profile._id.toString(), vendor._id.toString());
-  assert.equal(profile.commissionRate, 0);
+  assert.equal(profile.commissionRate, null);
   assert.equal(profile.payoutAccount, undefined);
 });
 

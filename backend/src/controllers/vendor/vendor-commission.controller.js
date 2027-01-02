@@ -10,6 +10,7 @@ const updateVendorCommission = async (req, res, next) => {
         commissionRate: req.body.commissionRate,
         changedBy: req.user._id,
         reason: req.body.reason,
+        requestId: req.id,
       });
 
     return res.status(HTTP_STATUS.OK).json(

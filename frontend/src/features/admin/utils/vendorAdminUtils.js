@@ -7,6 +7,10 @@ const DATE_FORMATTER = new Intl.DateTimeFormat("en-PK", {
 });
 
 export const formatVendorCommission = (rate) => {
+  if (rate === null || rate === undefined || rate === "") {
+    return "Platform default";
+  }
+
   const percent = Number(rate) * 100;
 
   return Number.isFinite(percent)
@@ -23,6 +27,10 @@ export const formatVendorDate = (value) => {
 };
 
 export const rateToPercentInput = (rate) => {
+  if (rate === null || rate === undefined || rate === "") {
+    return "";
+  }
+
   const percent = Number(rate) * 100;
 
   return Number.isFinite(percent)

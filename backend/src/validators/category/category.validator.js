@@ -26,3 +26,16 @@ export const updateCategorySchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: "At least one field is required.",
   });
+
+export const updateCategoryCommissionSchema = z
+  .object({
+    commissionRate: z.number().finite().min(0).max(1).nullable(),
+    reason: z
+      .string()
+      .trim()
+      .min(5)
+      .max(1000)
+      .optional()
+      .default(""),
+  })
+  .strict();

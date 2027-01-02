@@ -13,6 +13,8 @@ import jwt from "jsonwebtoken";
 import User from "../../src/models/user/User.model.js";
 import Vendor from "../../src/models/vendor/Vendor.Model.js";
 import Product from "../../src/models/product/Product.model.js";
+import Category from "../../src/models/category/Category.model.js";
+import AuditEvent from "../../src/models/audit/AuditEvent.model.js";
 import ShippingZone from "../../src/models/shipping/ShippingZone.model.js";
 import Order from "../../src/models/order/Order.model.js";
 import OrderItem from "../../src/models/order/OrderItem.model.js";
@@ -35,6 +37,7 @@ const createdUserIds = [];
 const createdVendorIds = [];
 const createdProductIds = [];
 const createdOrderIds = [];
+const createdCategoryIds = [];
 const createdShippingZoneIds = [];
 
 const users = {};
@@ -93,7 +96,7 @@ const createVendor = async (owner, label, commissionRate) => {
   return vendor;
 };
 
-const createProduct = async (vendor, label, price) => {
+const createProduct = async (vendor, label, price, overrides = {}) => {
   const product = await Product.create({
     sku: `STAGE3-${label}-${new mongoose.Types.ObjectId()}`,
     slug: `stage-three-${label}-${new mongoose.Types.ObjectId()}`,
@@ -107,6 +110,7 @@ const createProduct = async (vendor, label, price) => {
       "A product used by the Stage 3 order fulfillment integration tests.",
     stock: 10,
     isActive: true,
+    ...overrides,
   });
 
   createdProductIds.push(product._id);
@@ -403,6 +407,17 @@ after(async () => {
     if (createdProductIds.length > 0) {
       await Product.deleteMany({
         _id: { $in: createdProductIds },
+      });
+    }
+
+    if (createdCategoryIds.length > 0) {
+      await AuditEvent.deleteMany({
+        entityType: "Category",
+        entityId: { $in: createdCategoryIds },
+      });
+
+      await Category.deleteMany({
+        _id: { $in: createdCategoryIds },
       });
     }
 
@@ -1073,4 +1088,224 @@ test("commission rate changes do not rewrite historical item snapshots", async (
   });
 
   assert.equal(invalidRate.status, 400);
+});
+
+test("category commission changes are super-admin only, validated and audited", async () => {
+  const category = await Category.create({
+    name: `Commission Category ${suffix}`,
+    slug: `commission-category-${suffix}`,
+    description: "Category commission integration test.",
+  });
+
+  createdCategoryIds.push(category._id);
+
+  const adminAttempt = await sendRequest({
+    path: `/api/v1/admin/categories/${category._id}/commission`,
+    method: "PATCH",
+    user: users.admin,
+    body: { commissionRate: 0.12, reason: "Admin cannot set rates." },
+  });
+
+  assert.equal(adminAttempt.status, 403);
+
+  const invalidRate = await sendRequest({
+    path: `/api/v1/admin/categories/${category._id}/commission`,
+    method: "PATCH",
+    user: users.superAdmin,
+    body: { commissionRate: 1.5 },
+  });
+
+  assert.equal(invalidRate.status, 400);
+
+  const unknownField = await sendRequest({
+    path: `/api/v1/admin/categories/${category._id}/commission`,
+    method: "PATCH",
+    user: users.superAdmin,
+    body: { commissionRate: 0.12, extra: "nope" },
+  });
+
+  assert.equal(unknownField.status, 400);
+
+  const updated = await readJson(
+    await sendRequest({
+      path: `/api/v1/admin/categories/${category._id}/commission`,
+      method: "PATCH",
+      user: users.superAdmin,
+      body: {
+        commissionRate: 0.12,
+        reason: "Category-level rate approval.",
+      },
+    })
+  );
+
+  assert.equal(updated.response.status, 200);
+  assert.equal(updated.body.data.category.commissionRate, 0.12);
+
+  const auditEvent = await AuditEvent.findOne({
+    action: "category.commission.updated",
+    entityType: "Category",
+    entityId: category._id,
+  }).lean();
+
+  assert.ok(auditEvent, "Category commission changes must be audited.");
+  assert.equal(
+    auditEvent.actorId.toString(),
+    users.superAdmin._id.toString()
+  );
+  assert.equal(auditEvent.before.commissionRate, null);
+  assert.equal(auditEvent.after.commissionRate, 0.12);
+  assert.equal(auditEvent.reason, "Category-level rate approval.");
+
+  const publicCategories = await readJson(
+    await sendRequest({ path: "/api/v1/categories" })
+  );
+
+  assert.equal(publicCategories.response.status, 200);
+  assert.ok(
+    publicCategories.body.data.categories.every(
+      (item) => item.commissionRate === undefined
+    ),
+    "Public category lists must not expose commission rates."
+  );
+});
+
+test("order items resolve vendor, category and platform commission precedence", async () => {
+  const category = await Category.create({
+    name: `Precedence Category ${suffix}`,
+    slug: `precedence-category-${suffix}`,
+    description: "Commission precedence integration test.",
+    commissionRate: mongoose.Types.Decimal128.fromString("0.12"),
+  });
+
+  createdCategoryIds.push(category._id);
+
+  const inheritedOwner = await createUser(
+    "customer",
+    "inherited-vendor-owner"
+  );
+  const inheritedVendor = await Vendor.create({
+    businessName: `Inherited Commission Vendor ${suffix}`,
+    slug: `inherited-vendor-${suffix}`,
+    ownerId: inheritedOwner._id,
+    status: "approved",
+  });
+
+  createdVendorIds.push(inheritedVendor._id);
+
+  inheritedOwner.role = "vendor";
+  inheritedOwner.vendorId = inheritedVendor._id;
+  await inheritedOwner.save();
+
+  const overrideOwner = await createUser(
+    "customer",
+    "override-vendor-owner"
+  );
+  const overrideVendor = await Vendor.create({
+    businessName: `Override Commission Vendor ${suffix}`,
+    slug: `override-vendor-${suffix}`,
+    ownerId: overrideOwner._id,
+    status: "approved",
+    commissionRate: mongoose.Types.Decimal128.fromString("0.30"),
+  });
+
+  createdVendorIds.push(overrideVendor._id);
+
+  const categoryProduct = await createProduct(
+    inheritedVendor,
+    "cat",
+    100,
+    { categoryId: category._id }
+  );
+  const defaultProduct = await createProduct(
+    inheritedVendor,
+    "default",
+    80
+  );
+  const vendorOverrideProduct = await createProduct(
+    overrideVendor,
+    "override",
+    60,
+    { categoryId: category._id }
+  );
+
+  const order = await createOrder("commission-precedence", [
+    {
+      productId: categoryProduct._id.toString(),
+      sku: categoryProduct.sku,
+      quantity: 2,
+    },
+    {
+      productId: defaultProduct._id.toString(),
+      sku: defaultProduct.sku,
+      quantity: 1,
+    },
+    {
+      productId: vendorOverrideProduct._id.toString(),
+      sku: vendorOverrideProduct.sku,
+      quantity: 1,
+    },
+  ]);
+
+  const storedItems = await OrderItem.find({
+    orderId: order._id,
+  }).lean();
+
+  const categoryItem = storedItems.find(
+    (item) =>
+      item.productId.toString() === categoryProduct._id.toString()
+  );
+  const defaultItem = storedItems.find(
+    (item) =>
+      item.productId.toString() === defaultProduct._id.toString()
+  );
+  const vendorItem = storedItems.find(
+    (item) =>
+      item.productId.toString() === vendorOverrideProduct._id.toString()
+  );
+
+  assert.equal(
+    Number(categoryItem.commissionRate.toString()),
+    0.12
+  );
+  assert.equal(categoryItem.commissionSource, "category");
+  assert.equal(
+    Number(defaultItem.commissionRate.toString()),
+    0.1
+  );
+  assert.equal(defaultItem.commissionSource, "platform_default");
+  assert.equal(
+    Number(vendorItem.commissionRate.toString()),
+    0.3
+  );
+  assert.equal(vendorItem.commissionSource, "vendor");
+
+  for (const status of [
+    "confirmed",
+    "processing",
+    "shipped",
+    "delivered",
+  ]) {
+    const response = await patchItemStatus(
+      inheritedOwner,
+      order._id,
+      categoryItem._id,
+      status
+    );
+
+    assert.equal(response.status, 200);
+  }
+
+  const ledgerEntry = await VendorLedger.findOne({
+    orderItemId: categoryItem._id,
+    entryType: "sale",
+  }).lean();
+
+  assert.ok(ledgerEntry, "Delivered item must accrue a ledger entry.");
+  assert.equal(Number(ledgerEntry.gross), 200);
+  assert.equal(Number(ledgerEntry.commission), 24);
+  assert.equal(Number(ledgerEntry.net), 176);
+  assert.equal(
+    Number(ledgerEntry.commissionRate.toString()),
+    0.12
+  );
 });

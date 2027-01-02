@@ -14,6 +14,7 @@ import {
 import { Link } from "react-router-dom";
 
 import useAdminCategories from "../hooks/useAdminCategories";
+import { formatVendorCommission } from "../utils/vendorAdminUtils";
 
 import "./admin-categories.css";
 
@@ -143,6 +144,7 @@ const AdminCategories = () => {
                     <th>Category</th>
                     <th>Slug</th>
                     <th>Description</th>
+                    <th>Commission</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -178,6 +180,12 @@ const AdminCategories = () => {
 
                         <td className="admin-categories__description">
                           {category.description || "—"}
+                        </td>
+
+                        <td>
+                          {formatVendorCommission(
+                            category.commissionRate
+                          )}
                         </td>
 
                         <td>

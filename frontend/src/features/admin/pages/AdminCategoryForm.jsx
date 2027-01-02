@@ -9,7 +9,13 @@ import {
 } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
+import useAccount from "../../account/hooks/useAccount";
+import { canAccessSuperAdminActions } from "../../../lib/roles";
 import adminCategoryService from "../services/adminCategoryService";
+import {
+  percentToRate,
+  rateToPercentInput,
+} from "../utils/vendorAdminUtils";
 
 import "./admin-categories.css";
 
@@ -18,6 +24,25 @@ const INITIAL_FORM = {
   slug: "",
   description: "",
   image: "",
+};
+
+const PERCENT_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
+
+const isSameRate = (left, right) => {
+  if (
+    (left === null || left === undefined) &&
+    (right === null || right === undefined)
+  ) {
+    return true;
+  }
+
+  return (
+    left !== null &&
+    left !== undefined &&
+    right !== null &&
+    right !== undefined &&
+    Math.abs(Number(left) - Number(right)) < 0.000001
+  );
 };
 
 const slugify = (value) =>
@@ -35,11 +60,16 @@ const getErrorMessage = (error) =>
 const AdminCategoryForm = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { currentUser } = useAccount();
 
   const isEditMode = Boolean(id);
+  const canEditCommission =
+    isEditMode && canAccessSuperAdminActions(currentUser);
 
   const [form, setForm] = useState(INITIAL_FORM);
   const [slugTouched, setSlugTouched] = useState(false);
+  const [commissionPercent, setCommissionPercent] = useState("");
+  const [initialCommissionRate, setInitialCommissionRate] = useState(null);
   const [loading, setLoading] = useState(isEditMode);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -72,6 +102,10 @@ const AdminCategoryForm = () => {
           description: category.description ?? "",
           image: category.image ?? "",
         });
+        setInitialCommissionRate(category.commissionRate ?? null);
+        setCommissionPercent(
+          rateToPercentInput(category.commissionRate)
+        );
 
         setSlugTouched(true);
       } catch (requestError) {
@@ -123,11 +157,45 @@ const AdminCategoryForm = () => {
       return;
     }
 
+    let commissionRate = initialCommissionRate;
+    let commissionChanged = false;
+
+    if (canEditCommission) {
+      const trimmedPercent = commissionPercent.trim();
+
+      if (trimmedPercent === "") {
+        commissionRate = null;
+      } else if (
+        !PERCENT_PATTERN.test(trimmedPercent) ||
+        Number(trimmedPercent) < 0 ||
+        Number(trimmedPercent) > 100
+      ) {
+        setError(
+          "Commission rate must be between 0 and 100 with at most 2 decimal places."
+        );
+        return;
+      } else {
+        commissionRate = percentToRate(trimmedPercent);
+      }
+
+      commissionChanged = !isSameRate(
+        commissionRate,
+        initialCommissionRate
+      );
+    }
+
     try {
       setSaving(true);
 
       if (isEditMode) {
         await adminCategoryService.updateCategory(id, payload);
+
+        if (commissionChanged) {
+          await adminCategoryService.updateCategoryCommission(id, {
+            commissionRate,
+            reason: "Updated from admin category editor.",
+          });
+        }
       } else {
         await adminCategoryService.createCategory(payload);
       }
@@ -288,6 +356,27 @@ const AdminCategoryForm = () => {
                 Image preview
               </span>
             </div>
+          )}
+
+          {canEditCommission && (
+            <label className="admin-category-form__field">
+              <span>Commission Rate (%) — Super-Admin only</span>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={commissionPercent}
+                onChange={(event) =>
+                  setCommissionPercent(event.target.value)
+                }
+                maxLength={6}
+                disabled={saving}
+                placeholder="Leave blank to use platform default"
+              />
+              <small>
+                Vendor-specific rates still take precedence. Changes
+                affect new orders only.
+              </small>
+            </label>
           )}
 
           <div className="admin-category-form__actions">

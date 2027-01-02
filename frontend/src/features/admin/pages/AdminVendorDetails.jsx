@@ -267,11 +267,18 @@ const AdminVendorDetails = () => {
   }
 
   const isPending = vendor.status === "pending";
-  const commissionRate = Number(vendor.commissionRate);
+  const hasCommissionOverride =
+    vendor.commissionRate !== null &&
+    vendor.commissionRate !== undefined;
+  const commissionRate = hasCommissionOverride
+    ? Number(vendor.commissionRate)
+    : 0;
   const safeCommissionRate = Number.isFinite(commissionRate)
     ? Math.min(Math.max(commissionRate, 0), 1)
     : 0;
-  const commissionPercentValue = safeCommissionRate * 100;
+  const commissionPercentValue = hasCommissionOverride
+    ? safeCommissionRate * 100
+    : 0;
   const availableBalance = Number(balances?.available) || 0;
   const canRecordPayout = canManage && availableBalance > 0;
   const returnWindowDays = balances?.returnWindowDays ?? 7;
@@ -666,29 +673,36 @@ const AdminVendorDetails = () => {
                   <div>
                     <span>Vendor keeps</span>
                     <strong>
-                      {formatVendorCommission(1 - safeCommissionRate)}
+                      {hasCommissionOverride
+                        ? formatVendorCommission(
+                            1 - safeCommissionRate
+                          )
+                        : "—"}
                     </strong>
                   </div>
                 </div>
 
-                <div
-                  className="admin-vendor-detail__commission-bar"
-                  role="img"
-                  aria-label={`NexaMart commission ${formatVendorCommission(
-                    vendor.commissionRate
-                  )}, vendor keeps ${formatVendorCommission(
-                    1 - safeCommissionRate
-                  )}`}
-                >
-                  <span
-                    className="admin-vendor-detail__commission-fill"
-                    style={{ width: `${commissionPercentValue}%` }}
-                  />
-                </div>
+                {hasCommissionOverride ? (
+                  <div
+                    className="admin-vendor-detail__commission-bar"
+                    role="img"
+                    aria-label={`NexaMart commission ${formatVendorCommission(
+                      vendor.commissionRate
+                    )}, vendor keeps ${formatVendorCommission(
+                      1 - safeCommissionRate
+                    )}`}
+                  >
+                    <span
+                      className="admin-vendor-detail__commission-fill"
+                      style={{ width: `${commissionPercentValue}%` }}
+                    />
+                  </div>
+                ) : null}
 
                 <p className="admin-vendor-detail__commission-note">
-                  Historical order items keep the commission rate they were
-                  placed with, so a change only affects future sales.
+                  {hasCommissionOverride
+                    ? "Historical order items keep the commission rate they were placed with, so a change only affects future sales."
+                    : "No vendor-specific override. Category rates apply first, then the platform default."}
                 </p>
               </div>
             </section>

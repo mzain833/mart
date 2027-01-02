@@ -28,6 +28,26 @@ const categorySchema = new mongoose.Schema(
       default: null,
       trim: true,
     },
+    // Optional category-level commission override. Null inherits the
+    // platform default; vendor overrides still take precedence.
+    commissionRate: {
+      type: mongoose.Schema.Types.Decimal128,
+      default: null,
+      validate: {
+        validator: (value) => {
+          if (value === null || value === undefined) return true;
+
+          const rate = Number(value.toString());
+
+          return (
+            Number.isFinite(rate) &&
+            rate >= 0 &&
+            rate <= 1
+          );
+        },
+        message: "Commission rate must be between 0 and 1.",
+      },
+    },
     isActive: {
       type: Boolean,
       default: true,

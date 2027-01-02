@@ -68,6 +68,30 @@ const updateCategory = async (req, res) => {
   );
 };
 
+const updateCategoryCommission = async (req, res, next) => {
+  try {
+    const result = await categoryService.updateCategoryCommission({
+      categoryId: req.params.id,
+      commissionRate: req.body.commissionRate,
+      changedBy: req.user._id,
+      reason: req.body.reason,
+      requestId: req.id,
+    });
+
+    return res.status(HTTP_STATUS.OK).json(
+      new ApiResponse(
+        HTTP_STATUS.OK,
+        { category: result.category },
+        result.changed
+          ? "Category commission updated successfully."
+          : "Category commission is unchanged."
+      )
+    );
+  } catch (error) {
+    return next(error);
+  }
+};
+
 const deactivateCategory = async (req, res) => {
   const category = await categoryService.deactivateCategory(
     req.params.id
@@ -102,6 +126,7 @@ const categoryController = {
   getAdminCategories,
   createCategory,
   updateCategory,
+  updateCategoryCommission,
   deactivateCategory,
   activateCategory,
 };

@@ -81,7 +81,11 @@ export default function VendorCommissionDialog({
     if (Object.keys(errors).length > 0) return;
 
     const nextRate = percentToRate(trimmedPercent);
-    const previousRate = Number(vendor.commissionRate) || 0;
+    const previousRate =
+      vendor.commissionRate === null ||
+      vendor.commissionRate === undefined
+        ? null
+        : Number(vendor.commissionRate) || 0;
     const payload = { commissionRate: nextRate };
 
     if (trimmedReason) {
@@ -100,7 +104,9 @@ export default function VendorCommissionDialog({
       const finalRate = Number.isFinite(returnedRate)
         ? returnedRate
         : nextRate;
-      const unchanged = Math.abs(finalRate - previousRate) < 0.000001;
+      const unchanged =
+        previousRate !== null &&
+        Math.abs(finalRate - previousRate) < 0.000001;
 
       if (unchanged) {
         toast.info("Vendor commission is unchanged.");

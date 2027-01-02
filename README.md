@@ -121,6 +121,7 @@ deployment. Production must use a real replica set, strong secrets and HTTPS.
 | `FEATURE_VENDOR_PUBLIC_VISIBILITY` | No | `false` | When `true`, public catalog reads require an approved product from an approved vendor. |
 | `FEATURE_VENDOR_DEFAULT_ASSIGNMENT` | No | `true` | Assign admin-created products to the legacy vendor. |
 | `FEATURE_VENDOR_SELF_SERVICE` | No | `false` | Enables the `/api/v1/vendor/*` self-service API. |
+| `PLATFORM_DEFAULT_COMMISSION_RATE` | No | `0.10` | Default commission fraction (0–1) when neither vendor nor category overrides it. Precedence: vendor rate, then category rate, then this default. |
 | `VENDOR_RETURN_WINDOW_DAYS` | No | `7` | Days after delivery before vendor earnings become payable (0–365). |
 | `PAYOUT_ENCRYPTION_KEY` | Production | — | 32-byte key (64 hex characters or base64) used to encrypt vendor payout account numbers at rest. Required in production; generate with `openssl rand -hex 32`. |
 | `VENDOR_NOTIFICATIONS_ENABLED` | No | `true` | Set `false` to disable vendor notification emails. |

@@ -4,6 +4,8 @@ import Category from "../../models/category/Category.model.js";
 import Product from "../../models/product/Product.model.js";
 import ApiError from "../../utils/ApiError.js";
 import { HTTP_STATUS } from "../../constants/index.js";
+import { COMMISSION_SOURCES } from "../../utils/commission.js";
+import auditService from "../audit/audit.service.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 12;
@@ -27,6 +29,21 @@ const createSlug = (value) =>
 
 const escapeRegex = (value) =>
   value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const serializeCommissionRate = (value) =>
+  value === null || value === undefined
+    ? null
+    : Number(value.toString());
+
+const serializeCategory = (category) => {
+  const plain =
+    category?.toObject ? category.toObject() : { ...category };
+
+  return {
+    ...plain,
+    commissionRate: serializeCommissionRate(plain.commissionRate),
+  };
+};
 
 const parsePagination = (query = {}) => {
   const page = Math.max(
@@ -89,7 +106,9 @@ const getCategoryBySlug = async (slug) => {
   const category = await Category.findOne({
     slug,
     isActive: true,
-  }).lean();
+  })
+    .select("-commissionRate")
+    .lean();
 
   if (!category) {
     throw new ApiError(
@@ -134,7 +153,7 @@ const getAdminCategories = async (query = {}) => {
   ]);
 
   return {
-    categories,
+    categories: categories.map(serializeCategory),
     pagination: {
       page,
       limit,
@@ -159,10 +178,12 @@ const createCategory = async (payload) => {
       );
     }
 
-    return await Category.create({
+    const category = await Category.create({
       ...payload,
       slug,
     });
+
+    return serializeCategory(category);
   } catch (error) {
     handleDuplicateError(error);
   }
@@ -240,10 +261,105 @@ const updateCategory = async (categoryId, payload) => {
       );
     }
 
-    return category;
+    return serializeCategory(category);
   } catch (error) {
     handleDuplicateError(error);
   }
+};
+
+/**
+ * Sets or clears a category-level commission override. Only new orders are
+ * affected because each OrderItem snapshots the resolved rate. Changes are
+ * audited and the category response always exposes a plain number or null.
+ */
+const updateCategoryCommission = async ({
+  categoryId,
+  commissionRate,
+  changedBy,
+  reason = "",
+  requestId = "",
+}) => {
+  if (!mongoose.isValidObjectId(categoryId)) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Invalid category ID."
+    );
+  }
+
+  if (!mongoose.isValidObjectId(changedBy)) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Invalid admin identity."
+    );
+  }
+
+  if (
+    commissionRate !== null &&
+    (typeof commissionRate !== "number" ||
+      !Number.isFinite(commissionRate) ||
+      commissionRate < 0 ||
+      commissionRate > 1)
+  ) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Commission rate must be between 0 and 1."
+    );
+  }
+
+  const normalizedReason = String(reason || "").trim();
+
+  if (normalizedReason.length > 1000) {
+    throw new ApiError(
+      HTTP_STATUS.BAD_REQUEST,
+      "Commission reason cannot exceed 1000 characters."
+    );
+  }
+
+  const category = await Category.findById(categoryId);
+
+  if (!category) {
+    throw new ApiError(
+      HTTP_STATUS.NOT_FOUND,
+      "Category not found."
+    );
+  }
+
+  const previousRate = serializeCommissionRate(
+    category.commissionRate
+  );
+
+  if (previousRate === commissionRate) {
+    return {
+      category: serializeCategory(category),
+      changed: false,
+    };
+  }
+
+  category.commissionRate =
+    commissionRate === null
+      ? null
+      : mongoose.Types.Decimal128.fromString(
+          commissionRate.toString()
+        );
+
+  await category.save();
+
+  await auditService.recordAuditEvent({
+    actorId: changedBy,
+    action: "category.commission.updated",
+    entityType: "Category",
+    entityId: category._id,
+    before: { commissionRate: previousRate },
+    after: { commissionRate },
+    reason: normalizedReason,
+    requestId,
+  });
+
+  return {
+    category: serializeCategory(category),
+    changed: true,
+    source: COMMISSION_SOURCES.CATEGORY,
+  };
 };
 
 const deactivateCategory = async (categoryId) =>
@@ -258,6 +374,7 @@ const categoryService = {
   getAdminCategories,
   createCategory,
   updateCategory,
+  updateCategoryCommission,
   deactivateCategory,
   activateCategory,
 };

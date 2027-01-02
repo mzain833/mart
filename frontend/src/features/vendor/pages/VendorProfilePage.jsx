@@ -47,6 +47,10 @@ const STATUS_NOTES = {
 };
 
 const formatCommission = (rate) => {
+  if (rate === null || rate === undefined) {
+    return "Platform default";
+  }
+
   const percent = Number(rate) * 100;
 
   return Number.isFinite(percent)

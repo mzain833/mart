@@ -30,6 +30,15 @@ const adminCategoryService = {
     return response.data.data.category;
   },
 
+  async updateCategoryCommission(categoryId, payload) {
+    const response = await apiClient.patch(
+      `${ADMIN_CATEGORIES_ENDPOINT}/${categoryId}/commission`,
+      payload
+    );
+
+    return response.data.data.category;
+  },
+
   async activateCategory(categoryId) {
     const response = await apiClient.patch(
       `${ADMIN_CATEGORIES_ENDPOINT}/${categoryId}/activate`

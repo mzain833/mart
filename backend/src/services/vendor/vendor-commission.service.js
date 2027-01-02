@@ -7,12 +7,17 @@ import auditService from "../../services/audit/audit.service.js";
 
 const serializeVendor = (vendor) => ({
   ...vendor,
-  commissionRate: Number(
-    vendor.commissionRate?.toString?.() ??
-      vendor.commissionRate ??
-      0
-  ),
+  commissionRate:
+    vendor.commissionRate === null ||
+    vendor.commissionRate === undefined
+      ? null
+      : Number(vendor.commissionRate.toString()),
 });
+
+const readRateOrNull = (value) =>
+  value === null || value === undefined
+    ? null
+    : Number(value.toString());
 
 /**
  * Changes a vendor's commission rate. Existing order items keep their rate
@@ -23,6 +28,7 @@ const updateVendorCommission = async ({
   commissionRate,
   changedBy,
   reason = "",
+  requestId = "",
 }) => {
   if (!mongoose.isValidObjectId(vendorId)) {
     throw new ApiError(
@@ -70,11 +76,7 @@ const updateVendorCommission = async ({
     );
   }
 
-  const previousRate = Number(
-    vendor.commissionRate?.toString?.() ??
-      vendor.commissionRate ??
-      0
-  );
+  const previousRate = readRateOrNull(vendor.commissionRate);
 
   if (previousRate === commissionRate) {
     return {
@@ -121,6 +123,7 @@ const updateVendorCommission = async ({
       before: { commissionRate: previousRate },
       after: { commissionRate },
       reason: normalizedReason,
+      requestId,
     })
     .catch(() => {});
 
