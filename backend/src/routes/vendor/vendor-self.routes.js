@@ -12,9 +12,13 @@ import vendorOrderController from "../../controllers/vendor/vendor-order.control
 import vendorStatsController from "../../controllers/vendor/vendor-stats.controller.js";
 import vendorLedgerController from "../../controllers/vendor/vendor-ledger.controller.js";
 import vendorPayoutController from "../../controllers/vendor/vendor-payout.controller.js";
+import vendorPayoutAccountController from "../../controllers/vendor/vendor-payout-account.controller.js";
 import {
   updateVendorProfileSchema,
 } from "../../validators/vendor/vendor-profile.validator.js";
+import {
+  upsertPayoutAccountSchema,
+} from "../../validators/vendor/vendor-payout-account.validator.js";
 import {
   createVendorProductSchema,
   updateVendorProductSchema,
@@ -90,5 +94,16 @@ router.get("/ledger", vendorLedgerController.getVendorLedger);
 
 // Vendor payouts (API-07)
 router.get("/payouts", vendorPayoutController.getVendorPayouts);
+
+// Vendor payout account (P0-5)
+router.get(
+  "/payout-account",
+  vendorPayoutAccountController.getOwnPayoutAccount
+);
+router.put(
+  "/payout-account",
+  validate(upsertPayoutAccountSchema),
+  vendorPayoutAccountController.upsertOwnPayoutAccount
+);
 
 export default router;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { toast } from "sonner";
 import {
   BadgePercent,
@@ -460,8 +461,9 @@ const VendorProfilePage = () => {
             </span>
 
             <p>
-              Payout methods and settlement details are recorded by the NexaMart
-              team. Contact support to update your payout account.
+              Payout account details are encrypted and must be verified by the
+              NexaMart team before payouts are issued.{" "}
+              <Link to="/vendor/payouts">Manage payout account</Link>
             </p>
           </section>
         </aside>

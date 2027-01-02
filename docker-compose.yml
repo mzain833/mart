@@ -76,6 +76,8 @@ services:
       FEATURE_VENDOR_DEFAULT_ASSIGNMENT: "true"
       FEATURE_VENDOR_SELF_SERVICE: "false"
       VENDOR_RETURN_WINDOW_DAYS: "7"
+      # Development-only default key. Override in real deployments.
+      PAYOUT_ENCRYPTION_KEY: ${PAYOUT_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
       VENDOR_NOTIFICATIONS_ENABLED: "true"
       CUSTOMER_NOTIFICATIONS_ENABLED: "true"
     ports:

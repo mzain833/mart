@@ -41,4 +41,10 @@ const formatMoney = (value) => {
   return `Rs ${MONEY_FORMATTER.format(amount)}`;
 };
 
-export { BRAND, escapeHtml, formatMoney };
+const sanitizeEmailSubject = (value) =>
+  String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+export { BRAND, escapeHtml, formatMoney, sanitizeEmailSubject };

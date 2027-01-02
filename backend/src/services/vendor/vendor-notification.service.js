@@ -155,8 +155,38 @@ const notifyVendorPayoutRecorded = async ({
   });
 };
 
+const notifyVendorPayoutAccountUpdated = async ({
+  vendorId,
+  action = "updated",
+  method = "",
+  maskedAccountNumber = "",
+  verificationStatus = "unverified",
+}) => {
+  if (!isNotificationsEnabled()) return;
+
+  const [recipient] = await getVendorRecipients([vendorId]);
+
+  if (!recipient) {
+    logger.warn("vendor.notification.recipient-missing", {
+      vendorId: String(vendorId),
+      event: "payout_account.updated",
+    });
+
+    return;
+  }
+
+  await emailService.sendVendorPayoutAccountUpdatedEmail({
+    ...recipient,
+    action,
+    method,
+    maskedAccountNumber,
+    verificationStatus,
+  });
+};
+
 const vendorNotificationService = {
   notifyVendorNewOrder,
+  notifyVendorPayoutAccountUpdated,
   notifyVendorPayoutRecorded,
   notifyVendorStatusChange,
 };
@@ -166,6 +196,7 @@ export default vendorNotificationService;
 export {
   isNotificationsEnabled,
   notifyVendorNewOrder,
+  notifyVendorPayoutAccountUpdated,
   notifyVendorPayoutRecorded,
   notifyVendorStatusChange,
 };

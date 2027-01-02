@@ -73,6 +73,77 @@ const vendorCommissionHistorySchema = new mongoose.Schema(
   { _id: false }
 );
 
+const VENDOR_PAYOUT_ACCOUNT_METHODS = Object.freeze([
+  "bank_transfer",
+  "easypaisa",
+  "jazzcash",
+]);
+
+const VENDOR_PAYOUT_VERIFICATION_STATUSES = Object.freeze([
+  "unverified",
+  "verified",
+]);
+
+const vendorPayoutAccountSchema = new mongoose.Schema(
+  {
+    method: {
+      type: String,
+      enum: VENDOR_PAYOUT_ACCOUNT_METHODS,
+      required: true,
+    },
+    accountTitle: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 120,
+    },
+    providerName: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 2,
+      maxlength: 120,
+    },
+    accountNumberEncrypted: {
+      type: String,
+      required: true,
+    },
+    accountNumberLast4: {
+      type: String,
+      required: true,
+      trim: true,
+      minlength: 1,
+      maxlength: 4,
+    },
+    verificationStatus: {
+      type: String,
+      enum: VENDOR_PAYOUT_VERIFICATION_STATUSES,
+      default: "unverified",
+      required: true,
+    },
+    verifiedAt: {
+      type: Date,
+      default: null,
+    },
+    verifiedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+    updatedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    updatedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+  },
+  { _id: false }
+);
+
 const vendorSchema = new mongoose.Schema(
   {
     businessName: {
@@ -120,7 +191,7 @@ const vendorSchema = new mongoose.Schema(
     },
 
     payoutAccount: {
-      type: mongoose.Schema.Types.Mixed,
+      type: vendorPayoutAccountSchema,
       default: undefined,
       select: false,
     },
@@ -148,5 +219,9 @@ vendorSchema.index({ status: 1, createdAt: -1 });
 
 const Vendor = mongoose.model("Vendor", vendorSchema);
 
-export { VENDOR_STATUSES };
+export {
+  VENDOR_PAYOUT_ACCOUNT_METHODS,
+  VENDOR_PAYOUT_VERIFICATION_STATUSES,
+  VENDOR_STATUSES,
+};
 export default Vendor;

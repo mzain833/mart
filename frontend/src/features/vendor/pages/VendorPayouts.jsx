@@ -12,6 +12,7 @@ import {
 import { formatCurrency } from "../../../lib/formatCurrency";
 import { formatOrderDate } from "../../orders/utils/orderUtils";
 import useVendorPayouts from "../hooks/useVendorPayouts";
+import VendorPayoutAccountCard from "../components/VendorPayoutAccountCard";
 import { getPayoutMethodLabel } from "../utils/payoutMethods";
 
 import "./vendor-payouts.css";
@@ -112,6 +113,8 @@ const VendorPayouts = () => {
           amount sent.
         </span>
       </p>
+
+      <VendorPayoutAccountCard />
 
       <FilterBar
         fromDate={filters.from}

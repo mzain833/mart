@@ -37,6 +37,7 @@ import useAccount from "../../account/hooks/useAccount";
 import useAdminVendor from "../hooks/useAdminVendor";
 import useAdminVendorLedger from "../hooks/useAdminVendorLedger";
 import RecordPayoutDialog from "../components/RecordPayoutDialog";
+import AdminVendorPayoutAccountCard from "../components/AdminVendorPayoutAccountCard";
 import VendorCommissionDialog from "../components/VendorCommissionDialog";
 import VendorStatusDialog from "../components/VendorStatusDialog";
 import {
@@ -607,6 +608,11 @@ const AdminVendorDetails = () => {
           </section>
 
           <aside className="admin-vendor-detail__side">
+            <AdminVendorPayoutAccountCard
+              vendorId={vendor._id}
+              canManage={canManage}
+            />
+
             <section className="nx-card admin-vendor-detail__card">
               <header className="nx-card__header">
                 <div>

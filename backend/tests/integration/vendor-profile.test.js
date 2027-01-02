@@ -39,8 +39,12 @@ const createVendor = async () => {
     ownerId: owner._id,
     status: "approved",
     payoutAccount: {
-      bankName: "Integration Bank",
-      accountNumber: "PK00TEST0000000000",
+      method: "bank_transfer",
+      accountTitle: "Vendor Profile Integration Store",
+      providerName: "Integration Bank",
+      accountNumberEncrypted: "v1:integration:test:payload",
+      accountNumberLast4: "0000",
+      verificationStatus: "unverified",
     },
   });
 

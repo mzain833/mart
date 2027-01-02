@@ -152,7 +152,7 @@ const recordVendorPayout = async ({
   try {
     result = await session.withTransaction(async () => {
       const vendor = await Vendor.findById(vendorId)
-        .select("_id businessName status")
+        .select("_id businessName status +payoutAccount")
         .session(session)
         .lean();
 
@@ -177,6 +177,13 @@ const recordVendorPayout = async ({
         }
 
         return { payout: existingPayout, replayed: true };
+      }
+
+      if (vendor.payoutAccount?.verificationStatus !== "verified") {
+        throw new ApiError(
+          HTTP_STATUS.CONFLICT,
+          "Payout account must be verified before a payout can be recorded."
+        );
       }
 
       const now = new Date();

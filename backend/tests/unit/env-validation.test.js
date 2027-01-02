@@ -26,6 +26,7 @@ const BASE_ENV = Object.freeze({
   FEATURE_VENDOR_DEFAULT_ASSIGNMENT: "true",
   FEATURE_VENDOR_SELF_SERVICE: "false",
   VENDOR_RETURN_WINDOW_DAYS: "7",
+  PAYOUT_ENCRYPTION_KEY: "",
   VENDOR_NOTIFICATIONS_ENABLED: "true",
   CUSTOMER_NOTIFICATIONS_ENABLED: "true",
   LEGACY_VENDOR_ID: "",
@@ -119,6 +120,34 @@ test("optional integration formats and ranges are validated", async () => {
   );
 });
 
+test("payout encryption key format is validated", async () => {
+  await assert.doesNotReject(
+    loadEnv({ PAYOUT_ENCRYPTION_KEY: "a".repeat(64) })
+  );
+
+  await assert.doesNotReject(
+    loadEnv({
+      PAYOUT_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+    })
+  );
+
+  await assert.rejects(
+    loadEnv({ PAYOUT_ENCRYPTION_KEY: "too-short" }),
+    /PAYOUT_ENCRYPTION_KEY must be a 32-byte key/
+  );
+});
+
+const PRODUCTION_INTEGRATIONS = Object.freeze({
+  NODE_ENV: "production",
+  CLIENT_URL: "https://shop.example.com",
+  SMTP_HOST: "smtp.example.com",
+  SMTP_USER: "mailer@example.com",
+  SMTP_APP_PASSWORD: "app-password",
+  CLOUDINARY_CLOUD_NAME: "nexamart",
+  CLOUDINARY_API_KEY: "key",
+  CLOUDINARY_API_SECRET: "secret",
+});
+
 test("production requires SMTP and Cloudinary configuration", async () => {
   const production = {
     NODE_ENV: "production",
@@ -139,16 +168,18 @@ test("production requires SMTP and Cloudinary configuration", async () => {
     }),
     /Missing required production Cloudinary environment variables/
   );
+});
+
+test("production requires a payout encryption key", async () => {
+  await assert.rejects(
+    loadEnv(PRODUCTION_INTEGRATIONS),
+    /PAYOUT_ENCRYPTION_KEY is required in production/
+  );
 
   await assert.doesNotReject(
     loadEnv({
-      ...production,
-      SMTP_HOST: "smtp.example.com",
-      SMTP_USER: "mailer@example.com",
-      SMTP_APP_PASSWORD: "app-password",
-      CLOUDINARY_CLOUD_NAME: "nexamart",
-      CLOUDINARY_API_KEY: "key",
-      CLOUDINARY_API_SECRET: "secret",
+      ...PRODUCTION_INTEGRATIONS,
+      PAYOUT_ENCRYPTION_KEY: "a".repeat(64),
     })
   );
 });

@@ -122,6 +122,7 @@ deployment. Production must use a real replica set, strong secrets and HTTPS.
 | `FEATURE_VENDOR_DEFAULT_ASSIGNMENT` | No | `true` | Assign admin-created products to the legacy vendor. |
 | `FEATURE_VENDOR_SELF_SERVICE` | No | `false` | Enables the `/api/v1/vendor/*` self-service API. |
 | `VENDOR_RETURN_WINDOW_DAYS` | No | `7` | Days after delivery before vendor earnings become payable (0–365). |
+| `PAYOUT_ENCRYPTION_KEY` | Production | — | 32-byte key (64 hex characters or base64) used to encrypt vendor payout account numbers at rest. Required in production; generate with `openssl rand -hex 32`. |
 | `VENDOR_NOTIFICATIONS_ENABLED` | No | `true` | Set `false` to disable vendor notification emails. |
 | `CUSTOMER_NOTIFICATIONS_ENABLED` | No | `true` | Set `false` to disable customer order and return lifecycle emails. |
 | `LEGACY_VENDOR_ID` | Migration | — | ObjectId of the approved zero-commission legacy vendor. |
@@ -148,6 +149,24 @@ credentials are required and startup fails fast when they are missing.
 | `FEATURE_VENDOR_PUBLIC_VISIBILITY` | `false` | Restrict public catalog reads to approved products from approved vendors. |
 | `FEATURE_VENDOR_DEFAULT_ASSIGNMENT` | `true` | Assign admin-created products to the legacy vendor. |
 | `FEATURE_VENDOR_SELF_SERVICE` | `false` | Mount the `/api/v1/vendor/*` self-service routes. |
+
+## Vendor payout accounts
+
+Approved vendors can save or update their payout account from the vendor
+payouts page (`PUT /api/v1/vendor/payout-account`). The account number is
+encrypted at rest with AES-256-GCM using `PAYOUT_ENCRYPTION_KEY`; API responses
+only expose the last 4 digits. Updating the account resets verification to
+`unverified`.
+
+Admins can read the masked account (`GET /api/v1/admin/vendors/:id/payout-account`).
+Only Super-Admins can verify/unverify it
+(`PATCH /api/v1/admin/vendors/:id/payout-account/verification`) or reveal the
+full number (`POST /api/v1/admin/vendors/:id/payout-account/reveal`), and every
+change/reveal is written to the audit log. Payout recording is rejected with
+HTTP 409 until the account is verified.
+
+If `PAYOUT_ENCRYPTION_KEY` is rotated, existing encrypted account numbers must
+be re-encrypted with the new key before switching production over.
 
 ## Tests
 
@@ -253,13 +272,25 @@ Order of operations:
    npm run legacy:backfill-order-items
    ```
 
-4. **Verify the migration:**
+4. **Encrypt legacy vendor payout accounts** (dry run first):
+
+   ```bash
+   npm run legacy:backfill-payout-accounts -- --dry-run
+   npm run legacy:backfill-payout-accounts
+   ```
+
+   Requires a valid `PAYOUT_ENCRYPTION_KEY`. Legacy `{ bankName, accountNumber }`
+   payout records are converted to the encrypted structure and reset to
+   `unverified` so a Super-Admin reviews them before any payout. The script never
+   prints account numbers and skips malformed records with a count.
+
+5. **Verify the migration:**
 
    ```bash
    npm run legacy:verify
    ```
 
-5. **Reconcile vendor ledger and payouts** (read-only; exits non-zero when
+6. **Reconcile vendor ledger and payouts** (read-only; exits non-zero when
    drift is found):
 
    ```bash

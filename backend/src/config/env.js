@@ -4,6 +4,7 @@ import {
   CLOUDINARY_ENV,
   SMTP_CONNECTION_ENV,
 } from "./integrations.js";
+import { isValidPayoutEncryptionKey } from "../utils/payoutCrypto.js";
 
 const REQUIRED_ENV = [
   "JWT_SECRET",
@@ -206,6 +207,23 @@ const validateEnv = () => {
   ) {
     throw new Error(
       "LEGACY_VENDOR_ID must be a valid 24-character MongoDB ObjectId."
+    );
+  }
+
+  const payoutEncryptionKey = readOptionalEnv("PAYOUT_ENCRYPTION_KEY");
+
+  if (
+    payoutEncryptionKey !== "" &&
+    !isValidPayoutEncryptionKey(payoutEncryptionKey)
+  ) {
+    throw new Error(
+      "PAYOUT_ENCRYPTION_KEY must be a 32-byte key encoded as 64 hex characters or base64."
+    );
+  }
+
+  if (isProduction && payoutEncryptionKey === "") {
+    throw new Error(
+      "PAYOUT_ENCRYPTION_KEY is required in production."
     );
   }
 };

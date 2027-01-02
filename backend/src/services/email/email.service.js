@@ -2,7 +2,11 @@
 import nodemailer from "nodemailer";
 
 import logger from "../../utils/logger.js";
-import { BRAND, escapeHtml } from "./email.shared.js";
+import {
+  BRAND,
+  escapeHtml,
+  sanitizeEmailSubject,
+} from "./email.shared.js";
 
 const FREE_MAIL_DOMAINS = new Set([
   "gmail.com",
@@ -415,7 +419,7 @@ const sendTransactionalEmail = async ({
 }) => {
   await sendMail({
     to,
-    subject,
+    subject: sanitizeEmailSubject(subject),
     text,
     html,
   });
@@ -640,6 +644,83 @@ const sendVendorPayoutEmail = async ({
   });
 };
 
+const PAYOUT_ACCOUNT_METHOD_LABELS = Object.freeze({
+  bank_transfer: "Bank transfer",
+  easypaisa: "Easypaisa",
+  jazzcash: "JazzCash",
+});
+
+const formatPayoutMethodLabel = (method) =>
+  PAYOUT_ACCOUNT_METHOD_LABELS[method] || String(method || "").trim();
+
+const sendVendorPayoutAccountUpdatedEmail = async ({
+  email,
+  fullName,
+  businessName,
+  action = "updated",
+  method = "",
+  maskedAccountNumber = "",
+  verificationStatus = "unverified",
+}) => {
+  const safeName = escapeHtml(fullName);
+  const safeBusiness = escapeHtml(businessName);
+  const methodLabel = formatPayoutMethodLabel(method);
+  const safeMethod = escapeHtml(methodLabel);
+  const safeMasked = escapeHtml(maskedAccountNumber);
+  const safeStatus = escapeHtml(verificationStatus);
+  const actionLabel =
+    action === "verified"
+      ? "verified"
+      : action === "unverified"
+        ? "marked unverified"
+        : "updated";
+
+  const bodyHtml = `
+    <p>Hello ${safeName},</p>
+
+    <p>
+      The payout account for <strong>${safeBusiness}</strong> has been
+      <strong>${escapeHtml(actionLabel)}</strong>.
+    </p>
+
+    <p>
+      Method: ${safeMethod || "&mdash;"}<br />
+      Account: ${safeMasked || "&mdash;"}<br />
+      Verification status: <strong>${safeStatus}</strong>
+    </p>
+
+    <p>
+      If you did not make this change, contact NexaMart support immediately.
+    </p>
+  `;
+
+  const text = [
+    `Hello ${fullName},`,
+    "",
+    `The payout account for ${businessName} has been ${actionLabel}.`,
+    "",
+    `Method: ${methodLabel || "-"}`,
+    `Account: ${maskedAccountNumber || "-"}`,
+    `Verification status: ${verificationStatus}`,
+    "",
+    "If you did not make this change, contact NexaMart support immediately.",
+    "",
+    "NexaMart",
+    "Secure Shopping. Trusted Experience.",
+  ].join("\n");
+
+  await sendTransactionalEmail({
+    to: email,
+    subject: `Payout account ${actionLabel} for ${businessName}`,
+    text,
+    html: createTransactionalHtml({
+      heading: `Payout account ${actionLabel}`,
+      intro: "A security update was made to your vendor payout details.",
+      bodyHtml,
+    }),
+  });
+};
+
 const emailService = {
   sendVerificationEmail,
   sendPasswordResetEmail,
@@ -647,6 +728,7 @@ const emailService = {
   sendVendorStatusEmail,
   sendVendorNewOrderEmail,
   sendVendorPayoutEmail,
+  sendVendorPayoutAccountUpdatedEmail,
 };
 
 export default emailService;

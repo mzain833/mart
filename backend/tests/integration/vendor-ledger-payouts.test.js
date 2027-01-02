@@ -76,6 +76,15 @@ const createVendor = async (owner, label, commissionRate = "0.10") => {
     ownerId: owner._id,
     status: "approved",
     commissionRate: mongoose.Types.Decimal128.fromString(commissionRate),
+    payoutAccount: {
+      method: "bank_transfer",
+      accountTitle: `Stage Four ${label} Store`,
+      providerName: "Integration Bank",
+      accountNumberEncrypted: "v1:integration:test:payload",
+      accountNumberLast4: "0000",
+      verificationStatus: "verified",
+      verifiedAt: new Date(),
+    },
   });
 
   createdVendorIds.push(vendor._id);

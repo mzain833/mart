@@ -149,6 +149,47 @@ const vendorService = {
     return response.data.data;
   },
 
+  // Payout account (vendor self-service)
+  async getPayoutAccount({ signal } = {}) {
+    const response = await apiClient.get(`${VENDOR_BASE}/payout-account`, {
+      signal,
+    });
+    return response.data.data.payoutAccount;
+  },
+
+  async savePayoutAccount(payload) {
+    const response = await apiClient.put(
+      `${VENDOR_BASE}/payout-account`,
+      payload
+    );
+    return response.data.data.payoutAccount;
+  },
+
+  // Admin vendor payout account
+  async getAdminVendorPayoutAccount(vendorId, { signal } = {}) {
+    const response = await apiClient.get(
+      `${ADMIN_VENDOR_BASE}/${encodeURIComponent(vendorId)}/payout-account`,
+      { signal }
+    );
+    return response.data.data.payoutAccount;
+  },
+
+  async verifyAdminVendorPayoutAccount(vendorId, payload) {
+    const response = await apiClient.patch(
+      `${ADMIN_VENDOR_BASE}/${encodeURIComponent(vendorId)}/payout-account/verification`,
+      payload
+    );
+    return response.data.data.payoutAccount;
+  },
+
+  async revealAdminVendorPayoutAccount(vendorId, payload = {}) {
+    const response = await apiClient.post(
+      `${ADMIN_VENDOR_BASE}/${encodeURIComponent(vendorId)}/payout-account/reveal`,
+      payload
+    );
+    return response.data.data.payoutAccount;
+  },
+
   // Admin vendor management (admin / super_admin)
   async getAdminVendors(params = {}, { signal } = {}) {
     const response = await apiClient.get(ADMIN_VENDOR_BASE, {
